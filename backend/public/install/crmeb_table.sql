@@ -744,7 +744,8 @@ CREATE TABLE IF NOT EXISTS `eb_offline_receipt_status` (
 CREATE TABLE IF NOT EXISTS `eb_order_center` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `order_no` varchar(32) NOT NULL DEFAULT '' COMMENT '订单号（全局唯一）',
-  `source_type` varchar(32) NOT NULL DEFAULT '' COMMENT '来源类型标识（normal_order/integral_order/offline_receipt/user_recharge）',
+  `source_type` varchar(32) NOT NULL DEFAULT '' COMMENT '来源类型标识（normal_order/integral_order/offline_receipt/user_recharge/catering_order）',
+  `order_type` varchar(32) NOT NULL DEFAULT '' COMMENT '餐饮订单类型: 空=非餐饮/dine_in 堂食/takeaway 自提/delivery 外卖',
   `source_id` int NOT NULL DEFAULT '0' COMMENT '源订单表ID',
   `uid` int NOT NULL DEFAULT '0' COMMENT '用户ID',
   `order_category` varchar(32) NOT NULL DEFAULT '' COMMENT '订单大类：goods/points/member/recharge',

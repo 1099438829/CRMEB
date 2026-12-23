@@ -36,10 +36,15 @@ class PrintJob extends BaseJobs
         $dao = app()->make(OrderCenterDao::class);
         $centerOrder = $dao->get(['id' => (int)$id, 'is_del' => 0], [
             'order_no', 'total_price', 'pay_postage', 'deduction_price', 'pay_price', 'pay_type',
-            'shipping_type', 'mark', 'add_time', 'pay_time', 'extra_info',
+            'shipping_type', 'mark', 'add_time', 'pay_time', 'extra_info', 'source_type', 'product_type',
         ]);
         if (!$centerOrder) {
             Log::warning('[PrintJob] 订单中台记录不存在，跳过打印: id=' . (int)$id);
+            return true;
+        }
+        $order = is_object($centerOrder) ? $centerOrder->toArray() : (array)$centerOrder;
+        // 餐饮订单由插件打印队列统一出票（含门店/档口路由），原生小票跳过（餐饮方案 C7）
+        if (($order['source_type'] ?? '') === 'catering_order' || ($order['product_type'] ?? '') === 'catering') {
             return true;
         }
         $order = is_object($centerOrder) ? $centerOrder->toArray() : (array)$centerOrder;

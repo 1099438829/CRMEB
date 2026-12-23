@@ -1,0 +1,14 @@
+{
+    "key": "product_catering",
+    "name": "餐饮业务",
+    "description": "餐饮门店业务：桌台点单、堂食/自提/外卖、混合收款、打印播报、团购核销",
+    "version": "1.0.0",
+    "author": "CRMEB Team",
+    "type": "product_type",
+    "path": "modules/product/catering",
+    "required": false,
+    "require": {
+        "crmeb": "^8.0",
+        "php": "^8.0"
+    }
+}
