@@ -188,6 +188,7 @@ class OrderCenterServices extends BaseService implements OrderCenterSyncInterfac
             'order_no'       => $data['order_no'], // 
             'source_type'    => $data['source_type'],
             'source_id'      => $data['source_id'],
+            'order_type'     => $data['order_type'] ?? '', // 餐饮订单类型（空=非餐饮/dine_in/takeaway/delivery），餐饮方案 C1
             'uid'            => $data['uid'],
             'order_category' => $data['order_category'],
             'product_type'   => $data['product_type'] ?? '',
