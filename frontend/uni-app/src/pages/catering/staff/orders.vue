@@ -8,7 +8,7 @@
         class="tab"
         :class="{ on: status === tab.value }"
         @click="switchTab(tab.value)"
-      >{{ tab.label }}</view>
+      >{{ $t(tab.label) }}</view>
     </view>
 
     <scroll-view scroll-y class="order-list">
@@ -27,18 +27,19 @@
           </text>
         </view>
         <view class="o-btns">
-          <button v-if="o.status === 'held'" class="mini-btn" size="mini" type="primary" @click="accept(o)">接单</button>
-          <button v-if="o.status === 'held'" class="mini-btn" size="mini" @click="reject(o)">拒单</button>
-          <button v-if="o.status === 'processing'" class="mini-btn" size="mini" type="primary" @click="ready(o)">出餐</button>
-          <button v-if="canRefund(o)" class="mini-btn" size="mini" type="warn" @click="refund(o)">退款</button>
+          <button v-if="o.status === 'held'" class="mini-btn" size="mini" type="primary" @click="accept(o)">{{ $t('接单') }}</button>
+          <button v-if="o.status === 'held'" class="mini-btn" size="mini" @click="reject(o)">{{ $t('拒单') }}</button>
+          <button v-if="o.status === 'processing'" class="mini-btn" size="mini" type="primary" @click="ready(o)">{{ $t('出餐') }}</button>
+          <button v-if="canRefund(o)" class="mini-btn" size="mini" type="warn" @click="refund(o)">{{ $t('退款') }}</button>
         </view>
       </view>
-      <view v-if="!orders.length" class="empty">暂无订单</view>
+      <view v-if="!orders.length" class="empty">{{ $t('暂无订单') }}</view>
     </scroll-view>
   </view>
 </template>
 
 <script>
+import i18n from '@/utils/lang.js';
 import {
   cateringStaffOrdersApi, cateringStaffAcceptApi, cateringStaffRejectApi,
   cateringStaffReadyApi, cateringStaffRefundApi,
@@ -74,10 +75,10 @@ export default {
   },
   methods: {
     statusText(s) {
-      return { held: '待接单', pending_payment: '待支付', processing: '制作中', ready: '已出餐', completed: '已完成', canceled: '已取消' }[s] || s;
+      return i18n.t({ held: '待接单', pending_payment: '待支付', processing: '制作中', ready: '已出餐', completed: '已完成', canceled: '已取消' }[s] || s);
     },
     orderTypeText(t) {
-      return { dine_in: '堂食', takeaway: '自提', delivery: '外卖' }[t] || '';
+      return { dine_in: '堂食', takeaway: '自提', delivery: '外卖' }[t] ? i18n.t({ dine_in: '堂食', takeaway: '自提', delivery: '外卖' }[t]) : '';
     },
     canRefund(o) {
       return ['processing', 'ready', 'completed'].includes(o.status) && Number(o.paid_amount || 0) > 0;
@@ -93,24 +94,24 @@ export default {
           this.orders = d.data || d.list || (Array.isArray(d) ? d : []);
         })
         .catch(() => {
-          if (!silent) uni.showToast({ title: '加载失败', icon: 'none' });
+          if (!silent) uni.showToast({ title: i18n.t('加载失败'), icon: 'none' });
         });
     },
     accept(o) {
       cateringStaffAcceptApi(o.order_no).then(() => {
-        uni.showToast({ title: '已接单' });
+        uni.showToast({ title: i18n.t('已接单') });
         this.load();
       });
     },
     reject(o) {
       uni.showModal({
-        title: '拒单',
+        title: i18n.t('拒单'),
         editable: true,
-        placeholderText: '请输入拒单原因',
+        placeholderText: i18n.t('请输入拒单原因'),
         success: (r) => {
           if (!r.confirm) return;
-          cateringStaffRejectApi(o.order_no, r.content || '商家拒单').then(() => {
-            uni.showToast({ title: '已拒单' });
+          cateringStaffRejectApi(o.order_no, r.content || i18n.t('商家拒单')).then(() => {
+            uni.showToast({ title: i18n.t('已拒单') });
             this.load();
           });
         },
@@ -118,24 +119,24 @@ export default {
     },
     ready(o) {
       cateringStaffReadyApi(o.order_no).then(() => {
-        uni.showToast({ title: '已出餐' });
+        uni.showToast({ title: i18n.t('已出餐') });
         this.load();
       });
     },
     refund(o) {
       uni.showModal({
-        title: '退款',
+        title: i18n.t('退款'),
         editable: true,
-        placeholderText: `退款金额（已付 ¥${o.paid_amount || 0}）`,
+        placeholderText: i18n.t('退款金额（已付 ¥{n}）', { n: o.paid_amount || 0 }),
         success: (r) => {
           if (!r.confirm) return;
           const amount = (r.content || '').trim();
           if (!amount || Number(amount) <= 0) {
-            uni.showToast({ title: '金额无效', icon: 'none' });
+            uni.showToast({ title: i18n.t('金额无效'), icon: 'none' });
             return;
           }
-          cateringStaffRefundApi(o.order_no, { amount, reason: '商家小程序退款' }).then(() => {
-            uni.showToast({ title: '退款已提交' });
+          cateringStaffRefundApi(o.order_no, { amount, reason: i18n.t('商家小程序退款') }).then(() => {
+            uni.showToast({ title: i18n.t('退款已提交') });
             this.load();
           });
         },

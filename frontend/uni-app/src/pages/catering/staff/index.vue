@@ -4,46 +4,46 @@
     <view class="stat-cards">
       <view class="stat-card">
         <view class="num">¥{{ today.total_amount || '0.00' }}</view>
-        <view class="label">今日营收</view>
+        <view class="label">{{ $t('今日营收') }}</view>
       </view>
       <view class="stat-card" @click="goOrders('held')">
         <view class="num warn">{{ today.pending_delivery || 0 }}</view>
-        <view class="label">待接单</view>
+        <view class="label">{{ $t('待接单') }}</view>
       </view>
       <view class="stat-card">
         <view class="num">{{ today.order_count || 0 }}</view>
-        <view class="label">订单数</view>
+        <view class="label">{{ $t('订单数') }}</view>
       </view>
     </view>
 
     <!-- 桌台状态 -->
     <view class="section-title">
-      <text>桌台状态</text>
-      <text class="link" @click="loadAll">刷新</text>
+      <text>{{ $t('桌台状态') }}</text>
+      <text class="link" @click="loadAll">{{ $t('刷新') }}</text>
     </view>
     <view class="table-grid">
       <view v-for="t in tables" :key="t.id" class="table-cell" :class="t.status || 'free'">
         <view class="t-name">{{ t.name }}</view>
         <view class="t-status">{{ statusText(t.status) }}</view>
       </view>
-      <view v-if="!tables.length" class="empty">暂无桌台</view>
+      <view v-if="!tables.length" class="empty">{{ $t('暂无桌台') }}</view>
     </view>
 
-    <view class="section-title"><text>快捷入口</text></view>
+    <view class="section-title"><text>{{ $t('快捷入口') }}</text></view>
     <view class="entry-grid">
-      <view class="entry" @click="goOrders('')"><view class="e-icon">📋</view><view>订单管理</view></view>
-      <view class="entry" @click="soldoutVisible = true"><view class="e-icon">🚫</view><view>快速估清</view></view>
+      <view class="entry" @click="goOrders('')"><view class="e-icon">📋</view><view>{{ $t('订单管理') }}</view></view>
+      <view class="entry" @click="soldoutVisible = true"><view class="e-icon">🚫</view><view>{{ $t('快速估清') }}</view></view>
     </view>
 
     <!-- 快速估清 -->
     <view v-if="soldoutVisible" class="mask" @click="soldoutVisible = false">
       <view class="panel" @click.stop>
-        <view class="panel-title">快速估清</view>
-        <input v-model="soldoutProductId" type="number" class="panel-input" placeholder="菜品ID" />
-        <input v-model="soldoutRemain" type="number" class="panel-input" placeholder="剩余数量（0=售罄，-1=恢复）" />
+        <view class="panel-title">{{ $t('快速估清') }}</view>
+        <input v-model="soldoutProductId" type="number" class="panel-input" :placeholder="$t('菜品ID')" />
+        <input v-model="soldoutRemain" type="number" class="panel-input" :placeholder="$t('剩余数量（0=售罄，-1=恢复）')" />
         <view class="panel-btns">
-          <button class="p-btn ghost" @click="soldoutVisible = false">取消</button>
-          <button class="p-btn" type="primary" @click="submitSoldout">确定</button>
+          <button class="p-btn ghost" @click="soldoutVisible = false">{{ $t('取消') }}</button>
+          <button class="p-btn" type="primary" @click="submitSoldout">{{ $t('确定') }}</button>
         </view>
       </view>
     </view>
@@ -51,6 +51,7 @@
 </template>
 
 <script>
+import i18n from '@/utils/lang.js';
 import { cateringStaffTodayApi, cateringStaffTablesApi, cateringStaffSoldoutApi } from '@/api/catering.js';
 
 export default {
@@ -68,7 +69,7 @@ export default {
   },
   methods: {
     statusText(s) {
-      return { free: '空闲', occupied: '就餐中', dirty: '待清台' }[s] || '空闲';
+      return i18n.t({ free: '空闲', occupied: '就餐中', dirty: '待清台' }[s] || '空闲');
     },
     loadAll() {
       cateringStaffTodayApi().then((res) => {
@@ -84,11 +85,11 @@ export default {
     submitSoldout() {
       const pid = Number(this.soldoutProductId);
       if (!pid) {
-        uni.showToast({ title: '请输入菜品ID', icon: 'none' });
+        uni.showToast({ title: i18n.t('请输入菜品ID'), icon: 'none' });
         return;
       }
       cateringStaffSoldoutApi({ product_id: pid, remain_num: Number(this.soldoutRemain) }).then(() => {
-        uni.showToast({ title: '已生效' });
+        uni.showToast({ title: i18n.t('已生效') });
         this.soldoutVisible = false;
       });
     },

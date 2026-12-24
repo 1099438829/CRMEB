@@ -47,11 +47,19 @@ class DishService
             ->where('store_id', $storeId)->where('business_date', $today)
             ->where('remain_num', '=', 0)->column('product_id');
         $ext = Db::name('catering_dish')->where('is_del', 0)->column('*', 'product_id');
-        $skus = Db::name('pt_normal_sku')->select()->toArray();
-        $productIds = array_values(array_unique(array_map(static fn($s) => (int)$s['product_id'], $skus)));
-        $products = $productIds
-            ? Db::name('product_center')->where('id', 'in', $productIds)->where('is_del', 0)->column('*', 'id')
-            : [];
+        // 仅取上架商品及其 SKU（避免全表扫描 pt_normal_sku 与下架商品进入菜单）
+        $products = Db::name('product_center')->where('is_del', 0)->where('is_show', 1)
+            ->field('id,store_name,cate_id,is_show')->column('*', 'id');
+        $skus = [];
+        $productIds = array_keys($products);
+        foreach (array_chunk($productIds, 500) as $chunk) {
+            if (!$chunk) {
+                continue;
+            }
+            $rows = Db::name('pt_normal_sku')->where('product_id', 'in', $chunk)
+                ->field('product_id,unique_code,price,vip_price,stock,image')->select()->toArray();
+            $skus = array_merge($skus, $rows);
+        }
         $result = [];
         foreach ($skus as $sku) {
             $pid = (int)$sku['product_id'];

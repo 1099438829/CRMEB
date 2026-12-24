@@ -2279,12 +2279,14 @@ class OrderCenterServices extends BaseService implements OrderCenterSyncInterfac
         $deadline = time() - $days * 86400;
 
         // 待评价订单：待评价状态 + 收货时间超过自动评价期限
+        // 分批上限 200，积压时由下次调度继续处理，避免一次性全量加载（性能）
         $orderList = $this->dao->getDb()
             ->where('status_code', OrderCenter::STATUS_PENDING_REVIEW)
             ->where('is_del', 0)
             ->where('take_time', '>', 0)
             ->where('take_time', '<=', $deadline)
             ->field('id,order_no,source_type,uid,extra_info,take_time')
+            ->limit(200)
             ->select()->toArray();
         if (empty($orderList)) {
             return;
@@ -2381,6 +2383,7 @@ class OrderCenterServices extends BaseService implements OrderCenterSyncInterfac
             ->where('add_time', '>=', $oldest)
             ->where('add_time', '<=', $newest)
             ->field('id,order_no,uid,add_time')
+            ->limit(200)
             ->select()->toArray();
         if (empty($orderList)) {
             return 0;
