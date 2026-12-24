@@ -19,6 +19,8 @@ use modules\product\catering\controller\pos\PosController;
 Route::group('catering', function () {
     // 门店：区域、桌台、会话、菜品、估清
     Route::group(function () {
+        Route::get('stores', [StoreController::class, 'stores'])->option(['real_name' => '餐饮门店列表']);
+        Route::post('stores', [StoreController::class, 'saveStore'])->option(['real_name' => '保存门店餐饮设置']);
         Route::get('areas', [StoreController::class, 'areas'])->option(['real_name' => '区域列表']);
         Route::post('areas', [StoreController::class, 'saveArea'])->option(['real_name' => '保存区域']);
         Route::delete('areas/:id', [StoreController::class, 'deleteArea'])->option(['real_name' => '删除区域']);
@@ -66,6 +68,7 @@ Route::group('catering', function () {
     // POS 收银台
     Route::group(function () {
         Route::get('pos/tables', [PosController::class, 'tables'])->option(['real_name' => 'POS桌台']);
+        Route::get('pos/orders', [PosController::class, 'orders'])->option(['real_name' => 'POS订单列表']);
         Route::post('pos/orders', [PosController::class, 'createOrder'])->option(['real_name' => 'POS下单']);
         Route::post('pos/orders/:order_no/rounds', [PosController::class, 'addRound'])->option(['real_name' => '加菜']);
         Route::post('pos/orders/:order_no/void_item', [PosController::class, 'voidItem'])->option(['real_name' => '退菜']);

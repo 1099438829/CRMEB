@@ -79,6 +79,36 @@
 	],
 	// 模块分包
 	"subPackages": [
+		{
+			"root": "pages/catering",
+			"name": "catering",
+			"pages": [
+				{
+					"path": "order/index",
+					"style": {
+						"navigationBarTitleText": "扫码点餐"
+					}
+				},
+				{
+					"path": "order/result",
+					"style": {
+						"navigationBarTitleText": "订单结果"
+					}
+				},
+				{
+					"path": "staff/index",
+					"style": {
+						"navigationBarTitleText": "门店工作台"
+					}
+				},
+				{
+					"path": "staff/orders",
+					"style": {
+						"navigationBarTitleText": "门店订单"
+					}
+				}
+			]
+		},
 			{
 			"root": "pages/goods_details",
 			"name": "goods_details",
