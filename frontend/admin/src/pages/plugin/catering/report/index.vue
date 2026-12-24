@@ -18,16 +18,16 @@
       <div v-loading="loading">
         <el-row :gutter="16" class="mb15">
           <el-col :span="6">
-            <el-card shadow="never"><div class="stat"><div class="num">¥{{ rt.pay_amount || '0.00' }}</div><div class="label">今日营收</div></div></el-card>
+            <el-card shadow="never"><div class="stat"><div class="num">¥{{ rt.total_amount || '0.00' }}</div><div class="label">今日营收</div></div></el-card>
           </el-col>
           <el-col :span="6">
             <el-card shadow="never"><div class="stat"><div class="num">{{ rt.order_count || 0 }}</div><div class="label">订单数</div></div></el-card>
           </el-col>
           <el-col :span="6">
-            <el-card shadow="never"><div class="stat"><div class="num">{{ rt.pending_accept || 0 }}</div><div class="label">待接单</div></div></el-card>
+            <el-card shadow="never"><div class="stat"><div class="num">{{ rt.pending_delivery || 0 }}</div><div class="label">外卖待接单</div></div></el-card>
           </el-col>
           <el-col :span="6">
-            <el-card shadow="never"><div class="stat"><div class="num">{{ rt.alert_count || 0 }}</div><div class="label">告警</div></div></el-card>
+            <el-card shadow="never"><div class="stat"><div class="num">{{ rt.print_alerts || 0 }}</div><div class="label">打印告警</div></div></el-card>
           </el-col>
         </el-row>
 
@@ -44,13 +44,10 @@
             </el-card>
           </el-col>
           <el-col :span="12">
-            <el-card shadow="never" header="订单类型分布">
-              <el-table :data="orderTypes" size="small">
-                <el-table-column label="类型" prop="order_type">
-                  <template #default="{ row }">{{ orderTypeText(row.order_type) }}</template>
-                </el-table-column>
-                <el-table-column label="单数" prop="count" width="100" />
-                <el-table-column label="金额" prop="amount" width="120" />
+            <el-card shadow="never" header="其他指标">
+              <el-table :data="extraMetrics" size="small">
+                <el-table-column label="指标" prop="label" />
+                <el-table-column label="数值" prop="value" width="140" />
               </el-table>
             </el-card>
           </el-col>
@@ -71,8 +68,22 @@ const loading = ref(false);
 const dashboard = ref({});
 
 const rt = computed(() => dashboard.value.realtime || dashboard.value || {});
-const payChannels = computed(() => dashboard.value.pay_channels || rt.value.pay_channels || []);
-const orderTypes = computed(() => dashboard.value.order_types || rt.value.order_types || []);
+// channels 为对象 {cash:{amount,count},...}，转数组渲染
+const payChannels = computed(() => {
+  const ch = rt.value.channels;
+  if (Array.isArray(ch)) return ch;
+  if (ch && typeof ch === 'object') {
+    return Object.keys(ch).map((k) => ({ channel: k, amount: ch[k].amount, count: ch[k].count }));
+  }
+  return [];
+});
+const orderTypes = computed(() => rt.value.order_types || []);
+const extraMetrics = computed(() => [
+  { label: '客单价', value: '¥' + (rt.value.avg_amount || '0.00') },
+  { label: '今日退款', value: '¥' + (rt.value.refund_amount || '0.00') },
+  { label: '桌台总数', value: rt.value.tables_total || 0 },
+  { label: '就餐中桌台', value: rt.value.tables_dining || 0 },
+]);
 
 function channelText(c) {
   return { cash: '现金', scan: '付款码', voucher: '团购券', yue: '余额' }[c] || c;

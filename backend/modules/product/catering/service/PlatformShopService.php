@@ -36,7 +36,7 @@ class PlatformShopService
             'auto_accept'       => (int)($data['auto_accept'] ?? 0),
             'accept_window_sec' => (int)($data['accept_window_sec'] ?? 60),
             'capacity_per_hour' => (int)($data['capacity_per_hour'] ?? 0),
-            'status'            => (string)($data['status'] ?? 'enabled'),
+            'status'            => in_array($data['status'] ?? 'enabled', [1, '1', 'enabled', 'on', 'true'], true) ? 'enabled' : 'disabled',
             'update_time'       => $now,
         ];
         if ($row['platform'] === '' || $row['platform_shop_id'] === '') {

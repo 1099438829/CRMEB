@@ -88,7 +88,12 @@ class StoreController extends AuthController
 
     public function saveTable(TableService $service)
     {
-        $id = $service->saveTable((int)$this->request->post('store_id'), (int)$this->request->post('id', 0), $this->request->postMore([['area_id', 0], ['table_no', ''], ['seats', 0], ['status', 'enabled']]));
+        $data = $this->request->postMore([['area_id', 0], ['table_no', ''], ['seats', 0], ['status', 'enabled']]);
+        // 兼容前端以 name 传桌名
+        if ((string)$data['table_no'] === '') {
+            $data['table_no'] = (string)$this->request->post('name', '');
+        }
+        $id = $service->saveTable((int)$this->request->post('store_id'), (int)$this->request->post('id', 0), $data);
         return app('json')->success(['id' => $id]);
     }
 

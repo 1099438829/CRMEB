@@ -65,7 +65,7 @@ function onTableClick(t) {
   }
   // 开台并进入点单（堂食）
   ElMessageBox.confirm(`开台「${t.name}」并开始点单？`, '开台', { type: 'info' }).then(() => {
-    api.createOrder({ order_type: 'dine_in', session_id: t.session_id || 0, table_no: t.name, items: [] }).then((res) => {
+    api.createOrder({ order_type: 'dine_in', session_id: t.session_id || 0, table_no: t.name, items: [], allow_empty: 1 }).then((res) => {
       const orderNo = res.data && res.data.order_no;
       emit('open-order', { order_no: orderNo, table_no: t.name, status: 'processing', session_id: t.session_id });
       load();
@@ -74,7 +74,7 @@ function onTableClick(t) {
 }
 
 function openTakeaway() {
-  api.createOrder({ order_type: 'takeaway', items: [], held: 0 }).then((res) => {
+  api.createOrder({ order_type: 'takeaway', items: [], held: 0, allow_empty: 1, table_no: '自提' }).then((res) => {
     const orderNo = res.data && res.data.order_no;
     emit('open-order', { order_no: orderNo, table_no: '自提', status: 'processing' });
   });

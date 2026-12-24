@@ -79,6 +79,7 @@
           </el-select>
         </el-form-item>
         <el-form-item label="平台门店ID："><el-input v-model="shopForm.platform_shop_id" /></el-form-item>
+        <el-form-item label="平台门店名称："><el-input v-model="shopForm.platform_shop_name" /></el-form-item>
         <el-form-item label="AppKey："><el-input v-model="shopForm.app_key" /></el-form-item>
         <el-form-item label="AppSecret："><el-input v-model="shopForm.app_secret" show-password /></el-form-item>
         <el-form-item label="自动接单："><el-switch v-model="shopForm.auto_accept" :active-value="1" :inactive-value="0" /></el-form-item>
@@ -120,7 +121,7 @@ const vouchers = ref([]);
 
 const shopVisible = ref(false);
 const shopForm = reactive({
-  id: 0, platform: 'meituan', platform_shop_id: '', app_key: '', app_secret: '',
+  id: 0, platform: 'meituan', channel: 'delivery', platform_shop_id: '', platform_shop_name: '', app_key: '', app_secret: '',
   auto_accept: 0, capacity_per_hour: 30, status: 1,
 });
 
@@ -142,8 +143,8 @@ function loadAll() {
     cateringVouchersApi({ store_id: storeId.value }),
   ])
     .then(([s, v]) => {
-      shops.value = s.data || [];
-      vouchers.value = (v.data && v.data.data) || v.data || [];
+      shops.value = (s.data && s.data.list) || s.data || [];
+      vouchers.value = (v.data && (v.data.list || v.data.data)) || (Array.isArray(v.data) ? v.data : []) || [];
     })
     .finally(() => {
       loading.value = false;
@@ -153,7 +154,9 @@ function loadAll() {
 function openShopEdit(row) {
   shopForm.id = row ? row.id : 0;
   shopForm.platform = row ? row.platform : 'meituan';
+  shopForm.channel = row ? row.channel || 'delivery' : 'delivery';
   shopForm.platform_shop_id = row ? row.platform_shop_id || '' : '';
+  shopForm.platform_shop_name = row ? row.platform_shop_name || '' : '';
   shopForm.app_key = '';
   shopForm.app_secret = '';
   shopForm.auto_accept = row ? Number(row.auto_accept || 0) : 0;
@@ -178,7 +181,7 @@ function syncProducts(row) {
 
 function reverseVoucher(row) {
   proxy.$modal.confirm(`冲正券码「${row.voucher_code}」？仅当日误核销可冲正。`).then(() => {
-    cateringReverseVoucherApi({ store_id: storeId.value, platform: row.platform, code: row.voucher_code }).then(() => {
+    cateringReverseVoucherApi({ store_id: storeId.value, id: row.id }).then(() => {
       proxy.$message.success('已冲正');
       loadAll();
     });

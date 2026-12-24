@@ -41,8 +41,39 @@ class TableService
 
     public function listTables(int $storeId): array
     {
-        return Db::name('catering_table')->where('store_id', $storeId)->where('is_del', 0)
+        $rows = Db::name('catering_table')->where('store_id', $storeId)->where('is_del', 0)
+            ->where('status', 'enabled')
             ->order('area_id', 'asc')->order('table_no', 'asc')->select()->toArray();
+        // 进行中订单（每桌取最新未结清单）
+        $orders = Db::name('catering_order')->where('store_id', $storeId)->where('is_del', 0)
+            ->where('status', 'in', ['held', 'pending_payment', 'processing', 'ready'])
+            ->order('id', 'desc')->select()->toArray();
+        $orderBySession = [];
+        foreach ($orders as $o) {
+            $sid = (int)$o['session_id'];
+            if ($sid > 0 && !isset($orderBySession[$sid])) {
+                $orderBySession[$sid] = [
+                    'order_no' => (string)$o['order_no'],
+                    'status'   => (string)$o['status'],
+                    'pay_price' => $this->orderPayPrice((string)$o['order_no']),
+                ];
+            }
+        }
+        foreach ($rows as &$row) {
+            $sessionId = (int)$row['session_id'];
+            $row['name'] = (string)$row['table_no'];
+            $row['status'] = (int)$row['need_clean'] === 1 ? 'dirty' : ($sessionId > 0 ? 'occupied' : 'free');
+            $row['session_id'] = $sessionId;
+            $row['current_order'] = $sessionId > 0 ? ($orderBySession[$sessionId] ?? null) : null;
+        }
+        return $rows;
+    }
+
+    /** 中台应付金额（缺省回退 0） */
+    private function orderPayPrice(string $orderNo): string
+    {
+        $v = Db::name('order_center')->where('order_no', $orderNo)->value('pay_price');
+        return $v === null ? '0.00' : (string)$v;
     }
 
     public function saveTable(int $storeId, int $id, array $data): int

@@ -58,6 +58,12 @@ return [
             'file' => 'v8.0.4.php',
             'description' => '餐饮订单类型字段（餐饮方案 C1）'
         ],
+        [
+            'version' => 'CRMEB-KY v8.0.5',
+            'code' => 805,
+            'file' => 'v8.0.5.php',
+            'description' => '餐饮订单桌台号字段（修补下单丢桌台）'
+        ],
     ],
 
     // 升级脚本目录

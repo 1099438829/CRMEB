@@ -45,7 +45,7 @@ class DishService
         $today = (int)date('Ymd');
         $soldout = Db::name('catering_soldout')
             ->where('store_id', $storeId)->where('business_date', $today)
-            ->where('remain_num', '<=', 0)->column('product_id');
+            ->where('remain_num', '=', 0)->column('product_id');
         $ext = Db::name('catering_dish')->where('is_del', 0)->column('*', 'product_id');
         $skus = Db::name('pt_normal_sku')->select()->toArray();
         $productIds = array_values(array_unique(array_map(static fn($s) => (int)$s['product_id'], $skus)));
@@ -70,10 +70,22 @@ class DishService
                 'cate_id'     => $p['cate_id'],
                 'is_show'     => $p['is_show'],
                 'dish_ext'    => $ext[$pid] ?? null,
+                'sku_unique'  => (string)$sku['unique_code'],
                 'soldout'     => in_array($pid, $soldout, true) || (int)$sku['stock'] === 0,
             ];
         }
-        return $result;
+        // 结构化返回：分类（按商品分类聚合）+ 菜品行 + 档口，供三端统一消费
+        $cateIds = array_values(array_unique(array_filter(array_map(static fn($r) => (int)$r['cate_id'], $result))));
+        $cateRows = $cateIds
+            ? Db::name('store_category')->where('id', 'in', $cateIds)->column('*', 'id')
+            : [];
+        $categories = [];
+        foreach ($cateIds as $cid) {
+            $cateRow = $cateRows[$cid] ?? [];
+            $categories[] = ['id' => $cid, 'name' => (string)($cateRow['cate_name'] ?? $cateRow['name'] ?? '默认分类')];
+        }
+        $stations = Db::name('catering_station')->where('store_id', $storeId)->select()->toArray();
+        return ['categories' => $categories, 'dishes' => $result, 'stations' => $stations];
     }
 
     public function saveOptionGroup(int $id, array $data): int
@@ -124,6 +136,13 @@ class DishService
     {
         $today = (int)date('Ymd');
         $now = time();
+        // 负数 = 恢复供应（删除今日估清记录，回到不限量）
+        if ($remainNum < 0) {
+            Db::name('catering_soldout')
+                ->where('store_id', $storeId)->where('product_id', $productId)->where('business_date', $today)
+                ->delete();
+            return;
+        }
         $affected = Db::name('catering_soldout')
             ->where('store_id', $storeId)->where('product_id', $productId)->where('business_date', $today)
             ->update(['remain_num' => $remainNum, 'operator_id' => $operatorId, 'update_time' => $now]);

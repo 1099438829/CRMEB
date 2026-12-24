@@ -34,7 +34,8 @@ class OrderService
             throw new \think\Exception('订单类型不合法');
         }
         $items = (array)($params['items'] ?? []);
-        if (!$items) {
+        // allow_empty：POS 开台/挂单允许先建空单再点菜
+        if (!$items && empty($params['allow_empty'])) {
             throw new \think\Exception('请选择菜品');
         }
         Db::startTrans();
@@ -60,6 +61,7 @@ class OrderService
                 'order_no'      => $orderNo,
                 'store_id'      => $storeId,
                 'session_id'    => (int)($params['session_id'] ?? 0),
+                'table_no'      => (string)($params['table_no'] ?? ''),
                 'order_type'    => $orderType,
                 'status'        => (string)($params['held'] ?? 0) === '1' ? 'held' : $payStatus0,
                 'source'        => (string)($params['source'] ?? 'pos'),
@@ -413,10 +415,13 @@ class OrderService
         if (!$order) {
             throw new \think\Exception('订单不存在');
         }
-        $order['items'] = Db::name('catering_order_item')->where('order_no', $orderNo)
-            ->where('is_del', 0)->select()->toArray();
+        $order['items'] = $this->orderItems($orderNo);
         $order['payments'] = Db::name('catering_payment')->where('order_no', $orderNo)
             ->where('is_del', 0)->select()->toArray();
+        $center = Db::name('order_center')->where('order_no', $orderNo)->find();
+        $order['total_price'] = (string)($center['total_price'] ?? '0.00');
+        $order['pay_price'] = (string)($center['pay_price'] ?? '0.00');
+        $order['table_no'] = (string)($order['table_no'] ?? '');
         return $order;
     }
 
@@ -428,7 +433,44 @@ class OrderService
         }
         $count = (clone $query)->count();
         $list = $query->order('id', 'desc')->page($page, $limit)->select()->toArray();
-        return ['list' => $list, 'count' => $count];
+        foreach ($list as &$row) {
+            $center = Db::name('order_center')->where('order_no', (string)$row['order_no'])
+                ->field('total_price,pay_price')->find();
+            $row['total_price'] = (string)($center['total_price'] ?? '0.00');
+            $row['pay_price'] = (string)($center['pay_price'] ?? '0.00');
+            $row['items'] = $this->orderItems((string)$row['order_no']);
+        }
+        return ['list' => $list, 'data' => $list, 'count' => $count];
+    }
+
+    /** 订单菜品明细（order_item 关联出名称/数量/单价，退菜数扣除） */
+    private function orderItems(string $orderNo): array
+    {
+        $items = Db::name('catering_order_item')->where('order_no', $orderNo)
+            ->where('is_del', 0)->select()->toArray();
+        $result = [];
+        foreach ($items as $item) {
+            $oi = Db::name('order_item')->find((int)$item['item_id']);
+            if (!$oi) {
+                continue;
+            }
+            $snap = is_string($oi['snapshot']) ? (json_decode((string)$oi['snapshot'], true) ?: []) : [];
+            $num = (int)$oi['cart_num'] - (int)$item['voided_num'];
+            if ($num <= 0) {
+                continue;
+            }
+            $result[] = [
+                'id'           => (int)$item['id'],
+                'product_id'   => (int)$oi['product_id'],
+                'product_name' => (string)($snap['product_name'] ?? ''),
+                'cart_num'     => $num,
+                'price'        => (string)$oi['price'],
+                'total_price'  => (string)$oi['total_price'],
+                'kitchen_status' => (string)$item['kitchen_status'],
+                'round_no'     => (int)$item['round_no'],
+            ];
+        }
+        return $result;
     }
 
     // ==================== 内部 ====================

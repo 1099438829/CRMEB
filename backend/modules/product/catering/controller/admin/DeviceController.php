@@ -29,7 +29,7 @@ class DeviceController extends AuthController
             'agent_id' => (int)$this->request->post('agent_id', 0),
             'copies' => (int)$this->request->post('copies', 1),
             'paper_width' => (int)$this->request->post('paper_width', 80),
-            'status' => (string)$this->request->post('status', 'enabled'),
+            'status' => $this->normalizeStatus($this->request->post('status', 'enabled')),
             'update_time' => $now,
         ];
         if ($id > 0) {
@@ -59,7 +59,7 @@ class DeviceController extends AuthController
             'driver' => (string)$this->request->post('driver', 'cloud_speaker'),
             'name' => (string)$this->request->post('name', ''),
             'volume' => (int)$this->request->post('volume', 80),
-            'status' => (string)$this->request->post('status', 'online'),
+            'status' => $this->normalizeStatus($this->request->post('status', 'online'), 'online', 'offline'),
             'update_time' => $now,
         ];
         if ($id > 0) {
@@ -87,5 +87,17 @@ class DeviceController extends AuthController
         return app('json')->success(Db::name('catering_announce')
             ->where('store_id', (int)$this->request->get('store_id'))
             ->order('id', 'desc')->limit(50)->select()->toArray());
+    }
+
+    /** 状态归一化：兼容前端 1/0 与 enabled/online 语义 */
+    private function normalizeStatus($value, string $on = 'enabled', string $off = 'disabled'): string
+    {
+        if (in_array($value, [1, '1', 'true', 'enabled', 'online', 'on'], true)) {
+            return $on;
+        }
+        if (in_array($value, [0, '0', 'false', 'disabled', 'offline', 'off'], true)) {
+            return $off;
+        }
+        return is_string($value) && $value !== '' ? $value : $on;
     }
 }
