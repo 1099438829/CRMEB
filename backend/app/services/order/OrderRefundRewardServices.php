@@ -42,7 +42,7 @@ class OrderRefundRewardServices extends BaseService
      */
     public function reconcile(array $order, string $refundTotal): void
     {
-        if (($order['product_type'] ?? '') !== 'normal'
+        if (!in_array((string)($order['product_type'] ?? ''), ['normal', 'catering'], true)
             || !in_array((string)($order['activity_type'] ?? ''), ['', 'normal'], true)
             || bccomp((string)($order['pay_price'] ?? '0'), '0', 2) <= 0
             || bccomp($refundTotal, '0', 2) <= 0) {

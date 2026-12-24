@@ -76,6 +76,9 @@ class ShiftService
             'close_time'    => $now,
             'update_time'   => $now,
         ]);
+        app(AuditService::class)->log($storeId, 'shift_close', 'shift', (string)$shiftId, [
+            'expected' => $expected, 'counted' => $countedCash, 'diff' => $diff, 'remark' => $remark,
+        ], $adminId);
         return Db::name('catering_shift')->find($shiftId);
     }
 

@@ -148,6 +148,24 @@ class PlatformOrderService
     }
 
     /** 轮询补漏：拉取平台新单（推单兜底，方案 5.8） */
+    /** 超时未接单告警（方案 5.8）：推单未接超 N 分钟播报告警一次，只告警不自动接单 */
+    public function alertOverdue(): int
+    {
+        $threshold = (int)sys_config('catering_accept_timeout', 5);
+        $threshold = $threshold > 0 ? $threshold : 5;
+        $rows = Db::name('catering_platform_order')
+            ->where('accept_state', 'pending')->where('is_del', 0)
+            ->where('auto_decision', '<>', 'overdue_alerted')
+            ->where('add_time', '<', time() - $threshold * 60)->select()->toArray();
+        foreach ($rows as $row) {
+            $this->announce->enqueue('new_order', sprintf('外卖订单超时未接单（%s）', (string)$row['platform_order_id']),
+                (string)($row['order_no'] ?? ''), (int)$row['store_id']);
+            Db::name('catering_platform_order')->where('id', (int)$row['id'])
+                ->update(['auto_decision' => 'overdue_alerted', 'update_time' => time()]);
+        }
+        return count($rows);
+    }
+
     public function pollShops(): array
     {
         $shops = Db::name('catering_platform_shop')

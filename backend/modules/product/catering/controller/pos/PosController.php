@@ -158,6 +158,44 @@ class PosController extends AuthController
         $orderNo = (string)$this->request->post('order_no', '');
         $faceValue = (string)$this->request->post('face_value', '0.00');
         $title = (string)$this->request->post('title', '');
-        return app('json')->success($service->redeem($storeId, $platform, $code, $orderNo, (int)$this->request->adminId, $faceValue, $title));
+        $planItems = (array)$this->request->post('plan_items', []);
+        return app('json')->success($service->redeem($storeId, $platform, $code, $orderNo, (int)$this->request->adminId, $faceValue, $title, $planItems));
+    }
+
+    public function splitOrder(OrderService $service, string $order_no)
+    {
+        $moves = (array)$this->request->post('moves', []);
+        return app('json')->success(['order_no' => $service->split($order_no, $moves, (int)$this->request->adminId)]);
+    }
+
+    public function unsplitOrder(OrderService $service, string $order_no)
+    {
+        $service->unsplit($order_no, (int)$this->request->adminId);
+        return app('json')->success();
+    }
+
+    public function holdOrder(OrderService $service, string $order_no)
+    {
+        $service->hold($order_no);
+        return app('json')->success();
+    }
+
+    public function resumeOrder(OrderService $service, string $order_no)
+    {
+        $service->resume($order_no, (int)$this->request->adminId);
+        return app('json')->success();
+    }
+
+    public function cancelCheckout(PaymentService $service, string $order_no)
+    {
+        $service->cancelCheckout($order_no);
+        return app('json')->success();
+    }
+
+    public function verifyPin(\modules\product\catering\service\AuditService $service)
+    {
+        $storeId = (int)$this->request->post('store_id');
+        $pin = (string)$this->request->post('pin', '');
+        return app('json')->success(['approver_staff_id' => $service->verifyPin($storeId, $pin)]);
     }
 }

@@ -6,9 +6,11 @@ declare(strict_types=1);
 
 namespace modules\product\catering;
 
+use app\services\pay\PayRecordServices;
 use crmeb\crontab\CrontabTaskRegistry;
 use crmeb\trade\order\type\OrderTypeRegistry;
 use crmeb\trade\product\ProductTypeRegistry;
+use modules\product\catering\dao\PaymentDao;
 use modules\product\catering\crontab\CateringAnnounceScanTask;
 use modules\product\catering\crontab\CateringDashboardTask;
 use modules\product\catering\crontab\CateringPlatformPollTask;
@@ -30,6 +32,9 @@ class App
         // 订单中台 source_type=catering_order 的状态推导与按钮
         OrderTypeRegistry::register('catering_order', CateringOrderAdapter::class);
 
+        // 支付业务源注册（方案 C3）：收款分笔以 payment_no 为合同单号
+        PayRecordServices::registerSource('catering_payment', PaymentDao::class, 'payment_no');
+
         // 售后规则走 BaseProductTypeHandler 默认（整单/部分退款允许），退菜单由 RefundService 打印
 
         $crontab = $app->make(CrontabTaskRegistry::class);
@@ -41,5 +46,12 @@ class App
 
     public static function boot(ThinkApp $app): void
     {
+        $eventFile = __DIR__ . '/event.php';
+        if (is_file($eventFile)) {
+            $event = include $eventFile;
+            if (is_array($event)) {
+                $app->loadEvent($event);
+            }
+        }
     }
 }

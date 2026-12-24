@@ -122,6 +122,10 @@ class PayNotifyServices
                 return app()->make(UserRechargeServices::class)->rechargeSuccess($orderNo, $other);
             case 'offline_scan':
                 return app()->make(OfflineReceiptServices::class)->paySuccess(['order_no' => $orderNo], $channel, $other);
+            case 'catering_payment':
+                // 餐饮收款分笔（方案 C3）：经事件转交插件处理，避免 app 层直接引用 modules
+                event('CateringPayPaid', [$orderNo, $tradeNo, $channel, $other]);
+                return true;
             default:
                 throw new PayException('支付业务不存在');
         }

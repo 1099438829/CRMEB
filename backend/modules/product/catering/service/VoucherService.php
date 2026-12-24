@@ -29,10 +29,10 @@ class VoucherService
     }
 
     /**
-     * 确认核销
-     * @param int $voucherId 查询回执中的券信息直接核销；挂单可传 order_no
+     * 确认核销（方案 3.10）：幂等键 (platform, voucher_code)
+     * @param array $planItems 套餐券券内菜 [['product_id','sku_unique','num']]，核销后以 0 元行入单
      */
-    public function redeem(int $storeId, string $platform, string $code, string $orderNo, int $operatorId, string $faceValue = '0.00', string $title = ''): array
+    public function redeem(int $storeId, string $platform, string $code, string $orderNo, int $operatorId, string $faceValue = '0.00', string $title = '', array $planItems = []): array
     {
         $dup = Db::name('catering_voucher_redeem')
             ->where('platform', $platform)->where('voucher_code', $code)->where('is_del', 0)->find();
@@ -58,6 +58,30 @@ class VoucherService
             'add_time'     => $now,
             'update_time'  => $now,
         ]);
+        // 套餐券券内菜：0 元行入单，顾客加点菜品照常收款（方案 3.10）
+        if ($orderNo !== '' && $planItems) {
+            foreach ($planItems as $pi) {
+                $sku = Db::name('pt_normal_sku')->where('product_id', (int)$pi['product_id'])
+                    ->where('unique_code', (string)$pi['sku_unique'])->find();
+                $product = Db::name('product_center')->where('id', (int)$pi['product_id'])->find();
+                if (!$sku || !$product) {
+                    continue;
+                }
+                Db::name('order_item')->insert([
+                    'order_no' => $orderNo, 'product_id' => (int)$pi['product_id'], 'product_type' => 'normal',
+                    'cart_num' => (int)($pi['num'] ?? 1), 'price' => '0.00', 'total_price' => '0.00',
+                    'snapshot' => json_encode(['product_name' => (string)$product['store_name'], 'voucher_line' => true, 'voucher_title' => $title], JSON_UNESCAPED_UNICODE),
+                    'add_time' => $now,
+                ]);
+                $itemId = (int)Db::name('order_item')->where('order_no', $orderNo)->order('id', 'desc')->value('id');
+                Db::name('catering_order_item')->insert([
+                    'item_id' => $itemId, 'order_no' => $orderNo, 'store_id' => $storeId, 'round_no' => 1,
+                    'sku_unique' => (string)$pi['sku_unique'], 'station_code' => '', 'kitchen_status' => 'pending',
+                    'voided_num' => 0, 'options' => '[]', 'note' => '团购券核销', 'add_source' => 'voucher',
+                    'operator_id' => $operatorId, 'add_time' => $now, 'update_time' => $now,
+                ]);
+            }
+        }
         return ['platform' => $platform, 'voucher_code' => $code, 'face_value' => $faceValue];
     }
 
