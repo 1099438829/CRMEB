@@ -14,10 +14,23 @@
       <view class="table-bar">
         <text class="table-name">{{ tableName || $t('自提点餐') }}</text>
         <text v-if="session && session.id" class="table-people">{{ $t('就餐中') }}</text>
+        <text v-if="diyMode" class="table-goto" @click="diyMode = false">{{ $t('开始点餐') }}</text>
       </view>
 
+      <!-- DIY 装修首页（后台配置模板时启用，独立渲染，见 diyRenderer） -->
+      <DiyHomeRenderer
+        v-if="diyMode"
+        :nodes="diyNodes"
+        :categories="categories"
+        :dishes="dishes"
+        :table-name="tableName"
+        @order="diyMode = false"
+        @add-dish="addToCart"
+        @pick-cate="pickCate"
+      />
+
       <!-- 分类 + 菜品 -->
-      <view class="menu-body">
+      <view v-if="!diyMode" class="menu-body">
         <scroll-view scroll-y class="cate-nav">
           <view
             v-for="(cate, ci) in categories"
@@ -47,7 +60,7 @@
       </view>
 
       <!-- 购物车栏 -->
-      <view class="cart-bar">
+      <view v-if="!diyMode" class="cart-bar">
         <view class="cart-total">
           <text class="cart-num">{{ $t('共{n}件', { n: cartCount }) }}</text>
           <text class="cart-price">¥{{ cartTotal }}</text>
@@ -62,9 +75,11 @@
 
 <script>
 import i18n from '@/utils/lang.js';
-import { cateringScanApi, cateringMenuApi, cateringCreateOrderApi } from '@/api/catering.js';
+import { cateringScanApi, cateringMenuApi, cateringCreateOrderApi, cateringDiyHomeApi } from '@/api/catering.js';
+import DiyHomeRenderer from './diyRenderer.vue';
 
 export default {
+  components: { DiyHomeRenderer },
   data() {
     return {
       manualCode: '',
@@ -78,6 +93,8 @@ export default {
       activeCate: 0,
       cart: {},
       submitting: false,
+      diyNodes: [],
+      diyMode: false,
     };
   },
   computed: {
@@ -142,8 +159,26 @@ export default {
           const d = res.data || {};
           this.categories = d.categories || d.cates || [];
           this.dishes = d.dishes || d.list || [];
+          this.loadDiyHome();
         })
         .finally(() => uni.hideLoading());
+    },
+    loadDiyHome() {
+      // 点餐首页 DIY 装修：联动商城 DIY 配置基础设施，模板与渲染独立；失败静默回退内置界面
+      cateringDiyHomeApi(this.storeId)
+        .then((res) => {
+          const d = res.data || {};
+          const nodes = (d.value || []).filter((n) => n && !n.isHide);
+          this.diyNodes = nodes;
+          this.diyMode = !!(d.is_diy && nodes.length);
+        })
+        .catch(() => {
+          this.diyMode = false;
+        });
+    },
+    pickCate(ci) {
+      this.activeCate = ci;
+      this.diyMode = false;
     },
     cartQty(dish) {
       const item = this.cart[dish.product_id];
@@ -237,6 +272,11 @@ export default {
   .table-name {
     font-size: 32rpx;
     font-weight: 600;
+  }
+  .table-goto {
+    margin-left: auto;
+    color: #e93323;
+    font-size: 26rpx;
   }
   .table-people {
     margin-left: 16rpx;

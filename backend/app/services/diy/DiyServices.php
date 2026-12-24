@@ -128,8 +128,11 @@ class DiyServices extends BaseService
      */
     public function setStatus(int $id)
     {
-        $this->dao->update(['is_diy' => 1], ['is_show' => 1, 'type' => 2]);
-        $this->dao->update([['id', '<>', $id]], ['status' => 0]);
+        // 餐饮点餐首页模板（template_name=catering_home,type=9）不参与商城模板的类型归一与启用互斥
+        $this->dao->getDb()->where('is_diy', 1)->where('template_name', '<>', 'catering_home')
+            ->update(['is_show' => 1, 'type' => 2]);
+        $this->dao->getDb()->where('id', '<>', $id)->where('template_name', '<>', 'catering_home')
+            ->update(['status' => 0]);
         $this->dao->update($id, ['status' => 1, 'update_time' => time()]);
     }
 
@@ -173,7 +176,8 @@ class DiyServices extends BaseService
         if ($id) {
             $info = $this->dao->getOne(['id' => $id], $field);
         } else {
-            $info = $this->dao->getOne(['status' => 1, 'is_del' => 0], $field);
+            // 排除餐饮点餐首页模板（template_name=catering_home），保证商城首页启用机制独立
+            $info = $this->dao->getOne(['status' => 1, 'is_del' => 0, ['template_name', '<>', 'catering_home']], $field);
         }
         $info = $info ? $info->toArray() : [];
 

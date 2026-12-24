@@ -1326,4 +1326,11 @@ return [
     '暂无数据' => 'No data',
     '加载中' => 'Loading',
     '扫码取消' => 'Scan canceled',
+    '门店横幅' => 'Store Banner',
+    '扫码点餐，立享门店会员价' => 'Scan to order and enjoy store member prices',
+    '公告' => 'Notice',
+    '分类导航' => 'Categories',
+    '热销菜品' => 'Popular Dishes',
+    '开始点餐' => 'Start Ordering',
+    '点餐首页装修' => 'Ordering Home Decoration',
 ];

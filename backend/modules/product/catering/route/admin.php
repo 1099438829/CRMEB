@@ -10,6 +10,7 @@ use think\facade\Route;
 use app\adminapi\middleware\AdminAuthTokenMiddleware;
 use app\http\middleware\AllowOriginMiddleware;
 use modules\product\catering\middleware\StoreScopeMiddleware;
+use modules\product\catering\controller\admin\DiyController;
 use modules\product\catering\controller\admin\StoreController;
 use modules\product\catering\controller\admin\DeviceController;
 use modules\product\catering\controller\admin\PlatformController;
@@ -34,6 +35,9 @@ Route::group('catering', function () {
         Route::post('sessions/:id/close', [StoreController::class, 'closeSession'])->option(['real_name' => '清台']);
         Route::post('tables/:id/cleaned', [StoreController::class, 'cleaned'])->option(['real_name' => '清台完成']);
         Route::get('menu', [StoreController::class, 'menu'])->option(['real_name' => '菜单与估清']);
+        Route::get('diy_home', [DiyController::class, 'detail'])->option(['real_name' => '点餐首页装修详情']);
+        Route::post('diy_home', [DiyController::class, 'save'])->option(['real_name' => '保存点餐首页装修']);
+        Route::post('diy_home/reset', [DiyController::class, 'reset'])->option(['real_name' => '恢复点餐首页默认装修']);
         Route::post('dishes/ext', [StoreController::class, 'saveDishExt'])->option(['real_name' => '菜品餐饮属性']);
         Route::post('option_groups', [StoreController::class, 'saveOptionGroup'])->option(['real_name' => '保存口味组']);
         Route::post('stations', [StoreController::class, 'saveStation'])->option(['real_name' => '保存档口']);

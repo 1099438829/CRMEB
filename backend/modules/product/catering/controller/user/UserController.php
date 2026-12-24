@@ -49,6 +49,12 @@ class UserController
         return app('json')->success($service->detail($order_no));
     }
 
+    /** 点餐首页 DIY 装修数据（联动商城 eb_diy 基础设施，模板与渲染独立） */
+    public function diyHome(\modules\product\catering\service\DiyHomeService $service)
+    {
+        return app('json')->success($service->home());
+    }
+
     public function cancel(OrderService $service, string $order_no)
     {
         $service->cancel($order_no, '用户取消');

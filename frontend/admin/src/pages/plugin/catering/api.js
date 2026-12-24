@@ -133,6 +133,20 @@ export function cateringReverseVoucherApi(data) {
   return request({ url: 'catering/vouchers/reverse', method: 'post', data });
 }
 
+// ============ 点餐首页装修 ============
+
+export function cateringDiyHomeApi() {
+  return request({ url: 'catering/diy_home', method: 'get' });
+}
+
+export function cateringSaveDiyHomeApi(data) {
+  return request({ url: 'catering/diy_home', method: 'post', data });
+}
+
+export function cateringResetDiyHomeApi() {
+  return request({ url: 'catering/diy_home/reset', method: 'post' });
+}
+
 // ============ 报表 ============
 
 export function cateringDashboardApi(data) {

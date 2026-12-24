@@ -18,6 +18,7 @@ Route::group('catering', function () {
     // 顾客点餐
     Route::get('scan', [UserController::class, 'scan'])->option(['real_name' => '解析桌码']);
     Route::get('menu', [UserController::class, 'menu'])->option(['real_name' => '点餐菜单']);
+    Route::get('diy_home', [UserController::class, 'diyHome'])->option(['real_name' => '点餐首页DIY装修数据']);
     Route::post('orders', [UserController::class, 'createOrder'])->option(['real_name' => '下单']);
     Route::get('orders/:order_no', [UserController::class, 'detail'])->option(['real_name' => '订单详情']);
     Route::post('orders/:order_no/cancel', [UserController::class, 'cancel'])->option(['real_name' => '取消订单']);
