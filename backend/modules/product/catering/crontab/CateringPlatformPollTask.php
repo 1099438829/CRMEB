@@ -18,7 +18,9 @@ class CateringPlatformPollTask implements CrontabTaskInterface
     public function handle(): void
     {
         try {
-            app(PlatformOrderService::class)->pollShops();
+            $service = app(PlatformOrderService::class);
+            $service->pollShops();
+            $service->alertOverdue();
             app(PaymentService::class)->compensateScan();
         } catch (\Throwable $e) {
             Log::error('[Catering][Platform] 轮询失败 ' . $e->getMessage());

@@ -92,6 +92,43 @@ class BillService
         return ['total_price' => $total, 'coupon_price' => $coupon, 'pay_price' => $pay];
     }
 
+    /**
+     * 优惠券抵扣（方案 4.2：沿用原生 OrderComputedServices::useCouponId）
+     * @param bool $isCreate true=下单占用券，false=试算
+     * @return array ['pay_price' => 折后应付|null, 'coupon_price' => 券抵扣]
+     */
+    public function applyCoupon(string $orderNo, int $couponUserId, int $uid, bool $isCreate): array
+    {
+        if ($couponUserId <= 0 || $uid <= 0) {
+            return ['pay_price' => null, 'coupon_price' => '0.00'];
+        }
+        $items = Db::name('catering_order_item')->where('order_no', $orderNo)->where('is_del', 0)->select()->toArray();
+        $cartInfo = [];
+        $base = '0.00';
+        foreach ($items as $row) {
+            $oi = Db::name('order_item')->find((int)$row['item_id']);
+            $num = (int)($oi['cart_num'] ?? 0) - (int)$row['voided_num'];
+            if ($num <= 0) {
+                continue;
+            }
+            $product = Db::name('product_center')->where('id', (int)$oi['product_id'])->find();
+            $truePrice = (string)($oi['price'] ?? '0');
+            $base = bcadd($base, bcmul($truePrice, (string)$num, 2), 2);
+            $cartInfo[] = [
+                'product_id'  => (int)$oi['product_id'],
+                'truePrice'   => $truePrice,
+                'cart_num'    => $num,
+                'productInfo' => ['cate_id' => (string)($product['cate_id'] ?? '')],
+            ];
+        }
+        if (!$cartInfo) {
+            return ['pay_price' => null, 'coupon_price' => '0.00'];
+        }
+        [$payPrice, $couponPrice] = app(\app\services\order\OrderComputedServices::class)
+            ->useCouponId($couponUserId, $uid, $cartInfo, $base, $isCreate);
+        return ['pay_price' => (string)$payPrice, 'coupon_price' => (string)$couponPrice];
+    }
+
     /** 未收余额 = 应收 − 成功分笔 − 处理中分笔（方案 3.6） */
     public function remaining(string $orderNo): string
     {

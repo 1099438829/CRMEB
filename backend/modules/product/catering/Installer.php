@@ -70,8 +70,27 @@ class Installer extends BaseModuleInstaller
 
     protected function getMenuConfig(): array
     {
-        // 菜单登记随 PC 后台餐饮页面一并交付（见方案 8.3），安装器暂不内置
-        return [];
+        // 菜单落 eb_system_menus（insertMenus 自动过滤现存列；parent_key 挂父菜单，方案 8.3）
+        return [
+            ['menu_name' => '餐饮管理', 'menu_key' => 'catering', 'pid' => 0, 'icon' => 'iconcanyin',
+             'sort' => 60, 'is_show' => 1, 'auth_type' => 1],
+            ['menu_name' => '餐饮门店', 'menu_key' => 'catering_store', 'parent_key' => 'catering',
+             'api_url' => 'catering/store/list', 'methods' => 'GET', 'sort' => 1, 'is_show' => 1, 'auth_type' => 1],
+            ['menu_name' => '桌台区域', 'menu_key' => 'catering_table', 'parent_key' => 'catering',
+             'api_url' => 'catering/store/tables', 'methods' => 'GET', 'sort' => 2, 'is_show' => 1, 'auth_type' => 1],
+            ['menu_name' => '菜品管理', 'menu_key' => 'catering_dish', 'parent_key' => 'catering',
+             'api_url' => 'catering/store/dishes', 'methods' => 'GET', 'sort' => 3, 'is_show' => 1, 'auth_type' => 1],
+            ['menu_name' => '餐饮设备', 'menu_key' => 'catering_device', 'parent_key' => 'catering',
+             'api_url' => 'catering/device/list', 'methods' => 'GET', 'sort' => 4, 'is_show' => 1, 'auth_type' => 1],
+            ['menu_name' => '外卖与团购平台', 'menu_key' => 'catering_platform', 'parent_key' => 'catering',
+             'api_url' => 'catering/platform/shops', 'methods' => 'GET', 'sort' => 5, 'is_show' => 1, 'auth_type' => 1],
+            ['menu_name' => '餐饮报表', 'menu_key' => 'catering_report', 'parent_key' => 'catering',
+             'api_url' => 'catering/report/daily', 'methods' => 'GET', 'sort' => 6, 'is_show' => 1, 'auth_type' => 1],
+            ['menu_name' => '收款对账', 'menu_key' => 'catering_payment_report', 'parent_key' => 'catering',
+             'api_url' => 'catering/report/payments', 'methods' => 'GET', 'sort' => 7, 'is_show' => 1, 'auth_type' => 1],
+            ['menu_name' => 'POS收银台', 'menu_key' => 'catering_pos', 'parent_key' => 'catering',
+             'api_url' => 'catering/pos/orders', 'methods' => 'GET', 'sort' => 8, 'is_show' => 1, 'auth_type' => 1],
+        ];
     }
 
     /**

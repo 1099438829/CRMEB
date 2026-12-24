@@ -177,6 +177,8 @@ class OrderService
             $this->rewriteCenterItems($orderNo);
             $this->print->enqueueByOrder($orderNo, 'void', ['item_id' => $itemId, 'num' => $num, 'reason' => $reason]);
             $this->event->emit((int)$order['store_id'], 'item.status', ['order_no' => $orderNo, 'item_id' => $itemId, 'voided' => $voided]);
+            app(AuditService::class)->log((int)$order['store_id'], 'void_item', 'order', $orderNo,
+                ['item_id' => $itemId, 'num' => $num, 'reason' => $reason], $operatorId);
             Db::commit();
         } catch (\Throwable $e) {
             Db::rollback();
@@ -249,6 +251,160 @@ class OrderService
             app(OrderCenterServices::class)->syncStatus($orderNo, 'canceled', []);
         }
         $this->event->emit((int)$order['store_id'], 'order.updated', ['order_no' => $orderNo, 'action' => 'cancel', 'reason' => $reason]);
+    }
+
+    /** 挂单（不打印，取单后再出后厨单，方案 6.5） */
+    public function hold(string $orderNo): void
+    {
+        $order = $this->lock($orderNo);
+        if (!in_array((string)$order['status'], ['processing', 'held'], true)) {
+            throw new \think\Exception('订单当前状态不能挂单');
+        }
+        Db::name('catering_order')->where('order_no', $orderNo)->update([
+            'held' => 1, 'status' => 'held', 'update_time' => time(),
+        ]);
+        $this->event->emit((int)$order['store_id'], 'order.updated', ['order_no' => $orderNo, 'action' => 'hold']);
+    }
+
+    /** 取单 */
+    public function resume(string $orderNo, int $operatorId): void
+    {
+        $order = $this->lock($orderNo);
+        if ((string)$order['status'] !== 'held') {
+            throw new \think\Exception('订单不在挂单状态');
+        }
+        Db::name('catering_order')->where('order_no', $orderNo)->update([
+            'held' => 0, 'status' => 'processing', 'update_time' => time(),
+        ]);
+        $this->print->enqueueByOrder($orderNo, 'kitchen', ['resumed' => true]);
+        $this->event->emit((int)$order['store_id'], 'order.updated', ['order_no' => $orderNo, 'action' => 'resume']);
+    }
+
+    /**
+     * 部分结算拆单（方案 4.2）：把选中菜品行（可含拆分数量）移到新订单单独结清
+     * 不重复打印、不动库存
+     * @param array $moves [catering_order_item_id => qty]
+     * @return string 新订单号
+     */
+    public function split(string $orderNo, array $moves, int $operatorId): string
+    {
+        if (!$moves) {
+            throw new \think\Exception('请选择要拆分的菜品');
+        }
+        Db::startTrans();
+        try {
+            $order = $this->lock($orderNo);
+            $center = Db::name('order_center')->where('order_no', $orderNo)->find();
+            if (!$center) {
+                throw new \think\Exception('订单中台记录不存在');
+            }
+            $newOrderNo = $this->event->nextOrderNo((int)$order['store_id']);
+            $now = time();
+            Db::name('catering_order')->insert([
+                'order_no' => $newOrderNo, 'store_id' => (int)$order['store_id'],
+                'session_id' => (int)$order['session_id'], 'order_type' => (string)$order['order_type'],
+                'status' => 'processing', 'source' => (string)$order['source'], 'business_date' => (int)date('Ymd'),
+                'pickup_no' => '', 'round_count' => 1, 'paid_amount' => '0.00', 'held' => 0,
+                'split_from' => $orderNo, 'cashier_id' => $operatorId,
+                'add_time' => $now, 'update_time' => $now,
+            ]);
+            $newCenterItems = [];
+            foreach ($moves as $itemId => $qty) {
+                $qty = (int)$qty;
+                $item = Db::name('catering_order_item')->where('id', (int)$itemId)
+                    ->where('order_no', $orderNo)->where('is_del', 0)->lock(true)->find();
+                if (!$item || $qty <= 0) {
+                    continue;
+                }
+                $oi = Db::name('order_item')->where('id', (int)$item['item_id'])->lock(true)->find();
+                if (!$oi) {
+                    continue;
+                }
+                $available = (int)$oi['cart_num'] - (int)$item['voided_num'];
+                if ($qty >= $available) {
+                    // 整行移动：改挂新订单
+                    Db::name('catering_order_item')->where('id', (int)$item['id'])->update([
+                        'order_no' => $newOrderNo, 'update_time' => $now,
+                    ]);
+                    Db::name('order_item')->where('id', (int)$oi['id'])->update(['order_no' => $newOrderNo]);
+                } else {
+                    // 部分拆分：源行减量，新行入新订单
+                    Db::name('order_item')->where('id', (int)$oi['id'])->update([
+                        'cart_num' => (int)$oi['cart_num'] - $qty,
+                        'total_price' => bcmul((string)$oi['price'], (string)((int)$oi['cart_num'] - $qty), 2),
+                    ]);
+                    $snap = is_string($oi['snapshot']) ? (json_decode((string)$oi['snapshot'], true) ?: []) : [];
+                    Db::name('order_item')->insert([
+                        'order_no' => $newOrderNo, 'product_id' => (int)$oi['product_id'], 'product_type' => 'normal',
+                        'cart_num' => $qty, 'price' => (string)$oi['price'],
+                        'total_price' => bcmul((string)$oi['price'], (string)$qty, 2),
+                        'snapshot' => json_encode($snap, JSON_UNESCAPED_UNICODE), 'add_time' => $now,
+                    ]);
+                    $newItemId = (int)Db::name('order_item')->where('order_no', $newOrderNo)->order('id', 'desc')->value('id');
+                    Db::name('catering_order_item')->insert([
+                        'item_id' => $newItemId, 'order_no' => $newOrderNo, 'store_id' => (int)$order['store_id'],
+                        'round_no' => (int)$item['round_no'], 'sku_unique' => (string)$item['sku_unique'],
+                        'station_code' => (string)$item['station_code'], 'kitchen_status' => (string)$item['kitchen_status'],
+                        'voided_num' => 0, 'options' => $item['options'], 'note' => (string)$item['note'],
+                        'add_source' => 'split', 'operator_id' => $operatorId, 'add_time' => $now, 'update_time' => $now,
+                    ]);
+                }
+            }
+            $newItems = $this->buildCenterItems($newOrderNo);
+            $total = '0.00';
+            foreach ($newItems as $ni) {
+                $total = bcadd($total, bcmul((string)$ni['true_price'], (string)$ni['cart_num'], 2), 2);
+            }
+            app(OrderCenterServices::class)->createRecord([
+                'order_no' => $newOrderNo, 'source_type' => 'catering_order',
+                'source_id' => (int)Db::name('catering_order')->where('order_no', $newOrderNo)->value('id'),
+                'order_type' => (string)$order['order_type'], 'uid' => (int)$center['uid'], 'order_category' => 0,
+                'product_type' => 'catering', 'status_code' => 'processing', 'pay_status' => 0,
+                'total_price' => $total, 'pay_price' => $total, 'pay_postage' => '0.00', 'pay_type' => 'catering',
+                'store_id' => (int)$order['store_id'], 'shipping_type' => 2,
+                'title' => '拆单-' . $orderNo, 'total_num' => 0,
+                'extra_info' => ['items' => $newItems],
+            ]);
+            $this->rewriteCenterItems($orderNo);
+            $this->event->emit((int)$order['store_id'], 'order.updated', ['order_no' => $orderNo, 'action' => 'split', 'new_order_no' => $newOrderNo]);
+            Db::commit();
+            return $newOrderNo;
+        } catch (\Throwable $e) {
+            Db::rollback();
+            throw $e;
+        }
+    }
+
+    /** 撤销拆单：未收款的拆单并回原单 */
+    public function unsplit(string $splitOrderNo, int $operatorId): void
+    {
+        Db::startTrans();
+        try {
+            $split = $this->lock($splitOrderNo);
+            if ((string)$split['split_from'] === '') {
+                throw new \think\Exception('该订单不是拆单');
+            }
+            if (bccomp((string)$split['paid_amount'], '0', 2) > 0) {
+                throw new \think\Exception('拆单已有收款，请先退款');
+            }
+            $originNo = (string)$split['split_from'];
+            $this->lock($originNo);
+            $now = time();
+            Db::name('catering_order_item')->where('order_no', $splitOrderNo)->update(['order_no' => $originNo, 'update_time' => $now]);
+            Db::name('order_item')->where('order_no', $splitOrderNo)->update(['order_no' => $originNo]);
+            Db::name('catering_order')->where('order_no', $splitOrderNo)
+                ->update(['status' => 'canceled', 'update_time' => $now]);
+            $center = Db::name('order_center')->where('order_no', $splitOrderNo)->find();
+            if ($center && (int)$center['pay_status'] === 0) {
+                app(OrderCenterServices::class)->syncStatus($splitOrderNo, 'canceled', []);
+            }
+            $this->rewriteCenterItems($originNo);
+            $this->event->emit((int)$split['store_id'], 'order.updated', ['order_no' => $originNo, 'action' => 'unsplit', 'from' => $splitOrderNo]);
+            Db::commit();
+        } catch (\Throwable $e) {
+            Db::rollback();
+            throw $e;
+        }
     }
 
     public function detail(string $orderNo): array

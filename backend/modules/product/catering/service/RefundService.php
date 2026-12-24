@@ -93,6 +93,8 @@ class RefundService
             $this->event->emit((int)$order['store_id'], 'order.updated', [
                 'order_no' => $orderNo, 'action' => 'refund', 'amount' => $amount,
             ]);
+            app(AuditService::class)->log((int)$order['store_id'], 'refund', 'order', $orderNo,
+                ['amount' => $amount, 'reason' => $reason, 'refund_nos' => $refundNos], $operatorId);
             Db::commit();
             return ['refund_nos' => $refundNos];
         } catch (\Throwable $e) {
@@ -116,8 +118,41 @@ class RefundService
                 Db::name('catering_voucher_redeem')->where('order_no', $orderNo)
                     ->where('state', 'redeemed')->update(['state' => 'reversed', 'update_time' => time()]);
                 return 'success';
+            case 'scan':
+                // 付款码原路退（方案 C4）：有支付合同则调渠道驱动，失败转人工
+                return $this->refundViaChannel($orderNo, $amount);
             default:
-                return 'pending'; // 付款码原路退走渠道，未打通前人工
+                return 'pending';
+        }
+    }
+
+    /** 渠道原路退：以分笔单号为 out_trade_no 调驱动 refund()（方案 C4） */
+    protected function refundViaChannel(string $orderNo, string $amount): string
+    {
+        try {
+            $payment = Db::name('catering_payment')->where('order_no', $orderNo)
+                ->where('channel', 'scan')->where('status', 'success')->where('is_del', 0)
+                ->order('id', 'desc')->find();
+            if (!$payment) {
+                return 'pending';
+            }
+            $record = app(\app\services\pay\PayRecordServices::class)->find((string)$payment['payment_no']);
+            if (!$record || empty($record['context'])) {
+                return 'pending';
+            }
+            $driverKey = app(\app\services\pay\PayServices::class)->getDriverByChannelKey((string)$record['channel_key']);
+            $pay = app()->make(\crmeb\services\pay\Pay::class, [$driverKey]);
+            $result = $pay->refund((string)$payment['payment_no'], [
+                'refund_no' => 'RF' . (string)$payment['payment_no'],
+                'amount'    => $amount,
+                'total'     => (string)$payment['amount'],
+                'context'   => $record['context'],
+            ]);
+            $ok = is_array($result) && (($result['status'] ?? $result['refund_status'] ?? '') !== 'ERROR');
+            return $ok ? 'processing' : 'pending';
+        } catch (\Throwable $e) {
+            \think\facade\Log::warning('[Catering][Refund] 渠道原路退失败转人工 ' . $e->getMessage());
+            return 'pending';
         }
     }
 }

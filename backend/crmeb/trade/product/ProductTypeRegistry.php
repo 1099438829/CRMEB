@@ -88,6 +88,10 @@ class ProductTypeRegistry
     {
         $list = [];
         foreach ($this->handlers as $typeKey => $class) {
+            // catering 是订单级类型而非商品类型，不进商品类型下拉（餐饮方案 C8）
+            if ($typeKey === 'catering') {
+                continue;
+            }
             $handler = $this->get($typeKey);
             $list[] = [
                 'key'  => $handler->getTypeKey(),

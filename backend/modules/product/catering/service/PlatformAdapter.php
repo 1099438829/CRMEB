@@ -115,12 +115,14 @@ class PlatformAdapter
         }
         $auth = Db::name('catering_platform_shop')->where('platform', $platform)
             ->where('auth_status', 'authorized')->where('is_del', 0)->find();
+        $authInfo = is_array($auth) ? (json_decode((string)$auth['auth_info'], true) ?: []) : [];
         $payload = array_merge($params, [
             'platform'  => $platform,
             'timestamp' => time(),
             'nonce'     => md5(uniqid((string)mt_rand(), true)),
-            'auth'      => is_array($auth) ? (json_decode((string)$auth['auth_info'], true) ?: []) : [],
+            'auth'      => $authInfo,
         ]);
+        $payload['sign'] = $this->signPayload($platform, (string)($authInfo['app_secret'] ?? $authInfo['secret'] ?? ''), $payload);
         try {
             $resp = Http::timeout(10)->post(rtrim($conf['base'], '/') . '/' . ltrim($path, '/'), $payload);
             if (!$resp->isOk()) {
@@ -132,5 +134,42 @@ class PlatformAdapter
             Log::warning('[Catering][Platform] 请求异常 ' . $platform . '/' . $path . ' ' . $e->getMessage());
             return null;
         }
+    }
+
+    /** 报文签名：按平台配置算法（sha256=HMAC-SHA256，md5=拼接摘要），密钥取授权配置 */
+    private function signPayload(string $platform, string $secret, array $params): string
+    {
+        unset($params['sign'], $params['auth']);
+        ksort($params);
+        $base = implode('&', array_map(
+            fn($k, $v) => $k . '=' . (is_scalar($v) ? (string)$v : json_encode($v, JSON_UNESCAPED_UNICODE)),
+            array_keys($params),
+            array_values($params)
+        ));
+        $algo = self::PLATFORMS[$platform]['sign'] ?? 'md5';
+        return $algo === 'sha256' ? hash_hmac('sha256', $base, $secret) : md5($base . '&' . $secret);
+    }
+
+    /**
+     * 平台回调验签（方案 3.9）：密钥取该门店授权配置 auth_info；
+     * 未配置密钥或签名不符一律拒绝（fail-closed），不静默放行
+     */
+    public function verifyNotify(string $platform, int $storeId, array $params): bool
+    {
+        if (!isset(self::PLATFORMS[$platform])) {
+            return false;
+        }
+        $shop = Db::name('catering_platform_shop')
+            ->where('store_id', $storeId)->where('platform', $platform)->where('is_del', 0)->find();
+        if (!$shop) {
+            return false;
+        }
+        $authInfo = is_string($shop['auth_info']) ? (json_decode((string)$shop['auth_info'], true) ?: []) : (array)$shop['auth_info'];
+        $secret = (string)($authInfo['app_secret'] ?? $authInfo['secret'] ?? '');
+        $sign = (string)($params['sign'] ?? '');
+        if ($secret === '' || $sign === '') {
+            return false;
+        }
+        return hash_equals($this->signPayload($platform, $secret, $params), $sign);
     }
 }

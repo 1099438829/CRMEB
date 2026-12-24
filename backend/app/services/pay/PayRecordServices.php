@@ -123,10 +123,23 @@ class PayRecordServices extends BaseService
      * @param bool $lock 是否加锁
      * @return array
      */
+    /**
+     * 业务源注册（餐饮方案 C3）：插件在 App::register 中注册自有支付业务源，
+     * 形如 ['catering_payment' => [支付单模型类, 'payment_no']]，避免业务类型写死
+     * @var array<string, array{0: class-string, 1: string}>
+     */
+    protected static array $registeredSources = [];
+
+    public static function registerSource(string $kind, string $sourceClass, string $orderNoField): void
+    {
+        self::$registeredSources[$kind] = [$sourceClass, $orderNoField];
+    }
+
     public function source(string $kind, string $orderNo, bool $lock = false): array
     {
         $sources = ['product' => [OrderCenterDao::class, 'order_no'], 'user_recharge' => [UserRechargeDao::class, 'order_id'],
             'member' => [MemberOrderDao::class, 'order_id'], 'offline_scan' => [OfflineReceiptDao::class, 'order_no']];
+        $sources = array_merge($sources, self::$registeredSources);
         if (!isset($sources[$kind])) throw new PayException('支付业务类型不存在');
         [$class, $field] = $sources[$kind];
         $order = app()->make($class)->getDb()->where($field, $orderNo)->lock($lock)->find();

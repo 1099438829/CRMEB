@@ -52,6 +52,12 @@ return [
             'file' => 'v8.0.3.php',
             'description' => '修复商品多选分类保存'
         ],
+        [
+            'version' => 'CRMEB-KY v8.0.4',
+            'code' => 804,
+            'file' => 'v8.0.4.php',
+            'description' => '餐饮订单类型字段（餐饮方案 C1）'
+        ],
     ],
 
     // 升级脚本目录

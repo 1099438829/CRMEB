@@ -48,6 +48,15 @@ class OrderPayServices
         if ($orderInfo['paid']) {
             throw new ApiException('订单已支付');
         }
+        // 餐饮订单只接受 catering 收款分笔，绕过分笔的原生支付入口一律拒绝（餐饮方案 C5）
+        $cateringOrderNo = (string)($orderInfo['order_id'] ?? $orderInfo['order_no'] ?? '');
+        if ($cateringOrderNo !== '' && $channelKey !== 'catering') {
+            $centerRow = \think\facade\Db::name('order_center')->where('order_no', $cateringOrderNo)
+                ->field('source_type,product_type')->find();
+            if ($centerRow && ((string)$centerRow['source_type'] === 'catering_order' || (string)$centerRow['product_type'] === 'catering')) {
+                throw new ApiException('餐饮订单请通过餐饮收银收款');
+            }
+        }
         app()->make(PayRecordServices::class)->assertChannel((string)($orderInfo['order_id'] ?? $orderInfo['order_no']), $channelKey);
         // 线下收银订单字段兼容映射（eb_offline_receipt 无 pay_price/money 列）
         if (($orderInfo['type'] ?? 0) == 3) {
