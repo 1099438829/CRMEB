@@ -27,6 +27,20 @@ class PosController extends AuthController
         return app('json')->success($service->listTables($storeId));
     }
 
+    /** 订单列表（挂单/外卖/状态筛选，POS 工作台轮询用） */
+    public function orders(OrderService $service)
+    {
+        $storeId = (int)$this->request->get('store_id');
+        $status = (string)$this->request->get('status', '');
+        $source = (string)$this->request->get('source', '');
+        $page = (int)$this->request->get('page', 1);
+        $list = $service->lists($storeId, $status, $page);
+        if ($source !== '' && isset($list['data']) && is_array($list['data'])) {
+            $list['data'] = array_values(array_filter($list['data'], fn($row) => (string)($row['source'] ?? '') === $source));
+        }
+        return app('json')->success($list);
+    }
+
     public function createOrder(OrderService $service)
     {
         $params = $this->request->postMore([
