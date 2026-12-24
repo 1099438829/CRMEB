@@ -4,13 +4,13 @@
       <view class="status-icon">{{ statusIcon }}</view>
       <view class="status-text">{{ statusText }}</view>
       <view v-if="order.pickup_no" class="pickup-no">
-        <text class="label">取餐号</text>
+        <text class="label">{{ $t('取餐号') }}</text>
         <text class="no">{{ order.pickup_no }}</text>
       </view>
-      <view class="row"><text class="label">订单号</text><text>{{ order.order_no }}</text></view>
-      <view class="row" v-if="order.table_no"><text class="label">桌台</text><text>{{ order.table_no }}</text></view>
-      <view class="row"><text class="label">金额</text><text>¥{{ order.pay_price || order.total_price || '0.00' }}</text></view>
-      <view class="row"><text class="label">已付</text><text>¥{{ order.paid_amount || '0.00' }}</text></view>
+      <view class="row"><text class="label">{{ $t('订单号') }}</text><text>{{ order.order_no }}</text></view>
+      <view class="row" v-if="order.table_no"><text class="label">{{ $t('桌台') }}</text><text>{{ order.table_no }}</text></view>
+      <view class="row"><text class="label">{{ $t('金额') }}</text><text>¥{{ order.pay_price || order.total_price || '0.00' }}</text></view>
+      <view class="row"><text class="label">{{ $t('已付') }}</text><text>¥{{ order.paid_amount || '0.00' }}</text></view>
 
       <view class="items" v-if="items.length">
         <view v-for="(it, i) in items" :key="i" class="item-row">
@@ -20,15 +20,16 @@
       </view>
 
       <view class="btn-row">
-        <button v-if="canCancel" class="btn ghost" @click="cancelOrder">取消订单</button>
-        <button class="btn" type="primary" @click="refresh">刷新状态</button>
+        <button v-if="canCancel" class="btn ghost" @click="cancelOrder">{{ $t('取消订单') }}</button>
+        <button class="btn" type="primary" @click="refresh">{{ $t('刷新状态') }}</button>
       </view>
     </view>
-    <view v-else class="loading">订单加载中…</view>
+    <view v-else class="loading">{{ $t('订单加载中…') }}</view>
   </view>
 </template>
 
 <script>
+import i18n from '@/utils/lang.js';
 import { cateringOrderDetailApi, cateringCancelOrderApi } from '@/api/catering.js';
 
 const STATUS_TEXT = {
@@ -53,7 +54,7 @@ export default {
       return this.order.items || this.order.order_items || [];
     },
     statusText() {
-      return STATUS_TEXT[this.order.status] || this.order.status_name || '处理中';
+      return i18n.t(STATUS_TEXT[this.order.status] || '处理中');
     },
     statusIcon() {
       return { canceled: '✕', completed: '✓', ready: '✓' }[this.order.status] || '…';
@@ -79,17 +80,17 @@ export default {
           this.order = res.data || {};
         })
         .catch(() => {
-          if (!silent) uni.showToast({ title: '订单不存在', icon: 'none' });
+          if (!silent) uni.showToast({ title: i18n.t('订单不存在'), icon: 'none' });
         });
     },
     cancelOrder() {
       uni.showModal({
         title: '取消订单',
-        content: '确认取消该订单？',
+        content: i18n.t('确认取消该订单？'),
         success: (r) => {
           if (!r.confirm) return;
           cateringCancelOrderApi(this.orderNo).then(() => {
-            uni.showToast({ title: '已取消' });
+            uni.showToast({ title: i18n.t('已取消') });
             this.refresh();
           });
         },

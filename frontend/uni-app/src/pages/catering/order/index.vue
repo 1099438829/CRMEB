@@ -2,18 +2,18 @@
   <view class="catering-order">
     <!-- 未扫码：提示扫桌码 -->
     <view v-if="!storeId" class="scan-empty">
-      <view class="scan-title">扫码点餐</view>
-      <view class="scan-desc">请扫描餐桌上的二维码，或输入桌码</view>
-      <input v-model="manualCode" class="scan-input" placeholder="桌码，如 1-3-0" />
-      <button class="scan-btn" type="primary" @click="doScanCode(manualCode)">确认桌码</button>
-      <button class="scan-btn ghost" @click="scanQrcode">扫一扫</button>
+      <view class="scan-title">{{ $t('扫码点餐') }}</view>
+      <view class="scan-desc">{{ $t('请扫描餐桌上的二维码，或输入桌码') }}</view>
+      <input v-model="manualCode" class="scan-input" :placeholder="$t('桌码，如 1-3-0')" />
+      <button class="scan-btn" type="primary" @click="doScanCode(manualCode)">{{ $t('确认桌码') }}</button>
+      <button class="scan-btn ghost" @click="scanQrcode">{{ $t('扫一扫') }}</button>
     </view>
 
     <view v-else>
       <!-- 桌台信息 -->
       <view class="table-bar">
-        <text class="table-name">{{ tableName || '自提点餐' }}</text>
-        <text v-if="session && session.id" class="table-people">就餐中</text>
+        <text class="table-name">{{ tableName || $t('自提点餐') }}</text>
+        <text v-if="session && session.id" class="table-people">{{ $t('就餐中') }}</text>
       </view>
 
       <!-- 分类 + 菜品 -->
@@ -25,14 +25,14 @@
             class="cate-item"
             :class="{ on: activeCate === ci }"
             @click="activeCate = ci"
-          >{{ cate.name || cate.cate_name || '分类' + (ci + 1) }}</view>
+          >{{ cate.name || cate.cate_name || $t('分类') + (ci + 1) }}</view>
         </scroll-view>
         <scroll-view scroll-y class="dish-list">
           <view v-for="dish in currentDishes" :key="dish.product_id" class="dish-item">
             <view class="dish-info">
               <view class="dish-name">
                 <text>{{ dish.store_name || dish.product_name }}</text>
-                <text v-if="dish.soldout" class="soldout-tag">已估清</text>
+                <text v-if="dish.soldout" class="soldout-tag">{{ $t('已估清') }}</text>
               </view>
               <view class="dish-price">¥{{ dish.price }}</view>
             </view>
@@ -42,18 +42,18 @@
               <view v-if="!dish.soldout" class="op-btn plus" @click="addToCart(dish)">+</view>
             </view>
           </view>
-          <view v-if="!currentDishes.length" class="menu-empty">该分类暂无菜品</view>
+          <view v-if="!currentDishes.length" class="menu-empty">{{ $t('该分类暂无菜品') }}</view>
         </scroll-view>
       </view>
 
       <!-- 购物车栏 -->
       <view class="cart-bar">
         <view class="cart-total">
-          <text class="cart-num">共 {{ cartCount }} 件</text>
+          <text class="cart-num">{{ $t('共{n}件', { n: cartCount }) }}</text>
           <text class="cart-price">¥{{ cartTotal }}</text>
         </view>
         <button class="cart-btn" :disabled="!cartCount || submitting" @click="submitOrder">
-          {{ submitting ? '下单中…' : '提交下单' }}
+          {{ submitting ? $t('下单中…') : $t('提交下单') }}
         </button>
       </view>
     </view>
@@ -61,6 +61,7 @@
 </template>
 
 <script>
+import i18n from '@/utils/lang.js';
 import { cateringScanApi, cateringMenuApi, cateringCreateOrderApi } from '@/api/catering.js';
 
 export default {
@@ -110,19 +111,19 @@ export default {
     scanQrcode() {
       uni.scanCode({
         success: (res) => this.doScanCode(res.result || ''),
-        fail: () => uni.showToast({ title: '扫码取消', icon: 'none' }),
+        fail: () => uni.showToast({ title: i18n.t('扫码取消'), icon: 'none' }),
       });
     },
     doScanCode(code) {
       if (!code) {
-        uni.showToast({ title: '请输入桌码', icon: 'none' });
+        uni.showToast({ title: i18n.t('请输入桌码'), icon: 'none' });
         return;
       }
       cateringScanApi(code)
         .then((res) => {
           const d = res.data || {};
           if (!d.table) {
-            uni.showToast({ title: '桌码无效', icon: 'none' });
+            uni.showToast({ title: i18n.t('桌码无效'), icon: 'none' });
             return;
           }
           this.storeId = Number(d.table.store_id);
@@ -135,7 +136,7 @@ export default {
         .catch(() => {});
     },
     loadMenu() {
-      uni.showLoading({ title: '加载中' });
+      uni.showLoading({ title: i18n.t('加载中') });
       cateringMenuApi(this.storeId)
         .then((res) => {
           const d = res.data || {};

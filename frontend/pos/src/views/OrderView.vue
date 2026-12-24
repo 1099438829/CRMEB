@@ -8,25 +8,25 @@
           class="cate"
           :class="{ on: activeCate === ci }"
           @click="activeCate = ci"
-        >{{ cate.name || ('分类' + (ci + 1)) }}</div>
+        >{{ cate.name || (t('categoryWord') + ' ' + (ci + 1)) }}</div>
       </div>
       <div class="menu-dishes">
         <div v-for="dish in currentDishes" :key="dish.product_id" class="dish" @click="addDish(dish)">
           <div class="d-name">{{ dish.store_name || dish.product_name }}</div>
           <div class="d-price">¥{{ dish.price }}</div>
-          <el-tag v-if="dish.soldout" size="small" type="warning">已估清</el-tag>
+          <el-tag v-if="dish.soldout" size="small" type="warning">{{ t('soldoutTag') }}</el-tag>
         </div>
-        <div v-if="!currentDishes.length" class="empty">暂无菜品</div>
+        <div v-if="!currentDishes.length" class="empty">{{ t('noDishes') }}</div>
       </div>
     </div>
 
     <div class="right">
       <div class="order-head">
         <div>
-          <div class="o-title">{{ order.table_no || '当前订单' }}</div>
-          <div class="o-no">{{ order.order_no || '未开单' }}</div>
+          <div class="o-title">{{ order.table_no || t('currentOrder') }}</div>
+          <div class="o-no">{{ order.order_no || t('notOpened') }}</div>
         </div>
-        <el-button size="small" @click="$emit('back')">返回桌台</el-button>
+        <el-button size="small" @click="$emit('back')">{{ t('backTables') }}</el-button>
       </div>
 
       <div class="cart-list">
@@ -38,24 +38,24 @@
             <el-button size="small" circle type="primary" @click="inc(it)">+</el-button>
           </div>
           <div class="c-price">¥{{ (it.num * Number(it.price)).toFixed(2) }}</div>
-          <el-button size="small" text type="danger" @click="voidFromCart(it)">退</el-button>
+          <el-button size="small" text type="danger" @click="voidFromCart(it)">{{ t('voidShort') }}</el-button>
         </div>
-        <div v-if="!cartItems.length" class="empty">点选左侧菜品加入</div>
+        <div v-if="!cartItems.length" class="empty">{{ t('emptyCartHint') }}</div>
       </div>
 
       <div class="cart-total">
-        合计：<span class="total-num">¥{{ cartTotal }}</span>
+        {{ t('totalLabel') }}<span class="total-num">¥{{ cartTotal }}</span>
       </div>
 
       <div class="order-btns">
         <el-button type="primary" :disabled="!cartItems.length" :loading="submitting" @click="submitRound">
-          {{ order.order_no && order.order_no !== 'undefined' ? '下单/加菜' : '创建订单' }}
+          {{ order.order_no && order.order_no !== 'undefined' ? t('placeOrAdd') : t('createOrder') }}
         </el-button>
-        <el-button v-if="order.order_no" @click="holdCurrent">挂单</el-button>
-        <el-button v-if="order.order_no" type="success" @click="toCheckout">结账</el-button>
-        <el-button v-if="order.order_no && order.status === 'held'" type="warning" @click="acceptCurrent">接单</el-button>
-        <el-button v-if="order.order_no && order.status === 'processing'" type="warning" @click="readyCurrent">出餐</el-button>
-        <el-button v-if="order.order_no" text @click="reprint">补打小票</el-button>
+        <el-button v-if="order.order_no" @click="holdCurrent">{{ t('hold') }}</el-button>
+        <el-button v-if="order.order_no" type="success" @click="toCheckout">{{ t('checkout') }}</el-button>
+        <el-button v-if="order.order_no && order.status === 'held'" type="warning" @click="acceptCurrent">{{ t('accept') }}</el-button>
+        <el-button v-if="order.order_no && order.status === 'processing'" type="warning" @click="readyCurrent">{{ t('serve') }}</el-button>
+        <el-button v-if="order.order_no" text @click="reprint">{{ t('reprint') }}</el-button>
       </div>
     </div>
   </div>
@@ -65,6 +65,7 @@
 import { ref, computed, getCurrentInstance } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import api from '../api';
+import { t } from '../i18n';
 
 const { proxy } = getCurrentInstance();
 const props = defineProps({
@@ -92,7 +93,7 @@ const cartTotal = computed(() =>
 
 function addDish(dish) {
   if (dish.soldout) {
-    proxy.$message.warning('该菜品已估清');
+    proxy.$message.warning(t('dishSoldout'));
     return;
   }
   const exist = cartItems.value.find((i) => i.product_id === dish.product_id);
@@ -131,7 +132,7 @@ function submitRound() {
   ensureOrder()
     .then((orderNo) => api.addRound(orderNo, items))
     .then(() => {
-      proxy.$message.success('已下单并发送后厨打印');
+      proxy.$message.success(t('orderPlaced'));
       cartItems.value = [];
     })
     .finally(() => {
@@ -141,27 +142,27 @@ function submitRound() {
 
 function holdCurrent() {
   api.holdOrder(props.order.order_no).then(() => {
-    proxy.$message.success('已挂单');
+    proxy.$message.success(t('heldOk'));
     emit('back');
   });
 }
 
 function acceptCurrent() {
   api.acceptOrder(props.order.order_no).then(() => {
-    proxy.$message.success('已接单');
+    proxy.$message.success(t('acceptedOk'));
     props.order.status = 'processing';
   });
 }
 
 function readyCurrent() {
   api.readyOrder(props.order.order_no).then(() => {
-    proxy.$message.success('已出餐');
+    proxy.$message.success(t('servedOk'));
     props.order.status = 'ready';
   });
 }
 
 function reprint() {
-  api.reprint(props.order.order_no).then(() => proxy.$message.success('补打任务已发送'));
+  api.reprint(props.order.order_no).then(() => proxy.$message.success(t('reprintQueued')));
 }
 
 function toCheckout() {

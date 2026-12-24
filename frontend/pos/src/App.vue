@@ -2,15 +2,16 @@
   <LoginView v-if="!ready" @ready="onReady" />
   <el-container v-else class="pos-layout">
     <el-header class="pos-header">
-      <div class="brand">餐饮 POS 收银台</div>
+      <div class="brand">{{ t('appTitle') }}</div>
       <div class="shift-info">
-        <el-tag v-if="shift && shift.id" type="success" size="small">班次 {{ shift.shift_no || shift.id }}</el-tag>
-        <el-tag v-else type="warning" size="small">未开班</el-tag>
+        <el-tag v-if="shift && shift.id" type="success" size="small">{{ t('shiftNo', { no: shift.shift_no || shift.id }) }}</el-tag>
+        <el-tag v-else type="warning" size="small">{{ t('noShift') }}</el-tag>
       </div>
       <div class="header-right">
-        <span class="store-name">{{ terminal.store_name || ('门店#' + terminal.store_id) }}</span>
-        <el-button size="small" @click="refreshShift">刷新班次</el-button>
-        <el-button size="small" type="danger" plain @click="unbind">解绑终端</el-button>
+        <span class="store-name">{{ terminal.store_name || (t('storeWord') + ' #' + terminal.store_id) }}</span>
+        <el-button size="small" @click="refreshShift">{{ t('refreshShift') }}</el-button>
+        <el-button size="small" @click="toggleLang">{{ locale === 'zh-CN' ? 'EN' : '中文' }}</el-button>
+        <el-button size="small" type="danger" plain @click="unbind">{{ t('unbind') }}</el-button>
       </div>
     </el-header>
     <el-container>
@@ -23,7 +24,7 @@
           @click="view = nav.key"
         >
           <div class="nav-icon">{{ nav.icon }}</div>
-          <div class="nav-label">{{ nav.label }}</div>
+          <div class="nav-label">{{ t('nav' + nav.key.charAt(0).toUpperCase() + nav.key.slice(1)) }}</div>
           <el-badge v-if="nav.key === 'delivery' && pendingDelivery > 0" :value="pendingDelivery" class="nav-badge" />
         </div>
       </el-aside>
@@ -41,6 +42,7 @@
 
 <script setup>
 import { ref, onMounted } from 'vue';
+import { t, getLocale, setLocale } from './i18n';
 import { ElMessageBox } from 'element-plus';
 import api, { getTerminal, setTerminal } from './api';
 import LoginView from './views/LoginView.vue';
@@ -52,14 +54,21 @@ import PrintView from './views/PrintView.vue';
 import ShiftView from './views/ShiftView.vue';
 
 const navs = [
-  { key: 'tables', label: '桌台', icon: '🍽' },
-  { key: 'order', label: '点单', icon: '📝' },
-  { key: 'delivery', label: '外卖', icon: '🛵' },
-  { key: 'print', label: '打印', icon: '🖨' },
-  { key: 'shift', label: '交班', icon: '💰' },
+  { key: 'tables', icon: '🍽' },
+  { key: 'order', icon: '📝' },
+  { key: 'delivery', icon: '🛵' },
+  { key: 'print', icon: '🖨' },
+  { key: 'shift', icon: '💰' },
 ];
 
+const locale = ref(getLocale());
 const ready = ref(false);
+
+function toggleLang() {
+  locale.value = locale.value === 'zh-CN' ? 'en-US' : 'zh-CN';
+  setLocale(locale.value);
+  location.reload();
+}
 const terminal = ref(getTerminal());
 const view = ref('tables');
 const shift = ref(null);
@@ -119,7 +128,7 @@ function onCheckoutDone() {
 }
 
 function unbind() {
-  ElMessageBox.confirm('解绑后需重新录入终端信息，确认？', '解绑终端', { type: 'warning' }).then(() => {
+  ElMessageBox.confirm(locale.value === 'zh-CN' ? '解绑后需重新录入终端信息，确认？' : 'Unbind this terminal?', t('unbind'), { type: 'warning' }).then(() => {
     setTerminal({});
     ready.value = false;
   });

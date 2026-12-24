@@ -128,6 +128,66 @@ class Installer extends BaseModuleInstaller
             ]);
             $count++;
         }
+        $count += $this->seedLangPack();
         return $count;
+    }
+
+    /**
+     * 客户端英文词条种子：写入 eb_lang_code（用户端 is_admin=0），供 /api/get_lang_json 下发
+     * 幂等：同语言类型 + code 已存在则跳过；系统未启用英文语言时静默跳过
+     */
+    protected function seedLangPack(): int
+    {
+        $typeId = (int)Db::name('lang_type')->where('file_name', 'en_us')
+            ->where('status', 1)->where('is_del', 0)->value('id');
+        if ($typeId <= 0) {
+            return 0;
+        }
+        $en = include root_path() . 'app/lang/en_us.php';
+        if (!is_array($en)) {
+            return 0;
+        }
+        $keys = $this->clientLangKeys();
+        $count = 0;
+        foreach ($keys as $zh) {
+            if (!isset($en[$zh])) {
+                continue;
+            }
+            $exists = Db::name('lang_code')->where('type_id', $typeId)
+                ->where('code', $zh)->where('is_admin', 0)->find();
+            if ($exists) {
+                continue;
+            }
+            Db::name('lang_code')->insert([
+                'type_id'      => $typeId,
+                'code'         => $zh,
+                'remarks'      => '餐饮客户端',
+                'lang_explain' => (string)$en[$zh],
+                'is_admin'     => 0,
+            ]);
+            $count++;
+        }
+        if ($count > 0) {
+            // 失效客户端语言包缓存，下次 get_lang_json 重新构建
+            \crmeb\services\CacheService::delete('api_lang_en_us');
+        }
+        return $count;
+    }
+
+    /** 餐饮客户端词条 key（与前端 $t('中文') 文案一致） @return string[] */
+    protected function clientLangKeys(): array
+    {
+        return [
+            '扫码点餐', '请扫描餐桌上的二维码，或输入桌码', '桌码，如 1-3-0', '确认桌码', '扫一扫',
+            '请输入桌码', '桌码无效', '桌码已失效，请联系服务员', '自提点餐', '就餐中',
+            '该分类暂无菜品', '已估清', '共{n}件', '提交下单', '下单中…', '订单结果', '取餐号',
+            '订单号', '桌台', '金额', '已付', '待支付', '商家制作中', '已出餐', '已完成', '已取消',
+            '已下单，待商家确认', '处理中', '订单加载中…', '取消订单', '确认取消该订单？', '刷新状态', '订单不存在',
+            '门店工作台', '今日营收', '待接单', '订单数', '桌台状态', '刷新', '空闲', '待清台', '暂无桌台',
+            '快捷入口', '订单管理', '快速估清', '菜品ID', '剩余数量（0=售罄，-1=恢复）', '确定', '取消',
+            '已生效', '请输入菜品ID', '门店订单', '全部', '制作中', '出餐', '接单', '拒单', '退款', '暂无订单',
+            '已接单', '已拒单', '请输入拒单原因', '商家拒单', '退款金额（已付 ¥{n}）', '金额无效', '退款已提交',
+            '加载失败', '商家小程序退款', '保存', '操作', '状态', '暂无数据', '加载中', '扫码取消',
+        ];
     }
 }

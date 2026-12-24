@@ -433,14 +433,65 @@ class OrderService
         }
         $count = (clone $query)->count();
         $list = $query->order('id', 'desc')->page($page, $limit)->select()->toArray();
+        if (!$list) {
+            return ['list' => [], 'data' => [], 'count' => $count];
+        }
+        // 批量预取中台金额与菜品明细，消除逐单查询（N+1）
+        $orderNos = array_map(static fn($r) => (string)$r['order_no'], $list);
+        $centerMap = [];
+        foreach (Db::name('order_center')->where('order_no', 'in', $orderNos)
+            ->field('order_no,total_price,pay_price')->select()->toArray() as $c) {
+            $centerMap[(string)$c['order_no']] = $c;
+        }
+        $itemMap = $this->orderItemsBatch($orderNos);
         foreach ($list as &$row) {
-            $center = Db::name('order_center')->where('order_no', (string)$row['order_no'])
-                ->field('total_price,pay_price')->find();
+            $no = (string)$row['order_no'];
+            $center = $centerMap[$no] ?? null;
             $row['total_price'] = (string)($center['total_price'] ?? '0.00');
             $row['pay_price'] = (string)($center['pay_price'] ?? '0.00');
-            $row['items'] = $this->orderItems((string)$row['order_no']);
+            $row['items'] = $itemMap[$no] ?? [];
         }
         return ['list' => $list, 'data' => $list, 'count' => $count];
+    }
+
+    /** 批量取订单菜品明细（两次查询覆盖全部订单，内存组装） */
+    private function orderItemsBatch(array $orderNos): array
+    {
+        $rows = Db::name('catering_order_item')->where('order_no', 'in', $orderNos)
+            ->where('is_del', 0)->select()->toArray();
+        if (!$rows) {
+            return [];
+        }
+        $itemIds = array_values(array_unique(array_map(static fn($r) => (int)$r['item_id'], $rows)));
+        $orderItems = [];
+        foreach (array_chunk($itemIds, 500) as $chunk) {
+            foreach (Db::name('order_item')->where('id', 'in', $chunk)->select()->toArray() as $oi) {
+                $orderItems[(int)$oi['id']] = $oi;
+            }
+        }
+        $map = [];
+        foreach ($rows as $item) {
+            $oi = $orderItems[(int)$item['item_id']] ?? null;
+            if (!$oi) {
+                continue;
+            }
+            $snap = is_string($oi['snapshot']) ? (json_decode((string)$oi['snapshot'], true) ?: []) : [];
+            $num = (int)$oi['cart_num'] - (int)$item['voided_num'];
+            if ($num <= 0) {
+                continue;
+            }
+            $map[(string)$item['order_no']][] = [
+                'id'           => (int)$item['id'],
+                'product_id'   => (int)$oi['product_id'],
+                'product_name' => (string)($snap['product_name'] ?? ''),
+                'cart_num'     => $num,
+                'price'        => (string)$oi['price'],
+                'total_price'  => (string)$oi['total_price'],
+                'kitchen_status' => (string)$item['kitchen_status'],
+                'round_no'     => (int)$item['round_no'],
+            ];
+        }
+        return $map;
     }
 
     /** 订单菜品明细（order_item 关联出名称/数量/单价，退菜数扣除） */

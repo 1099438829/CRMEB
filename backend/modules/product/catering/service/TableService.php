@@ -44,10 +44,22 @@ class TableService
         $rows = Db::name('catering_table')->where('store_id', $storeId)->where('is_del', 0)
             ->where('status', 'enabled')
             ->order('area_id', 'asc')->order('table_no', 'asc')->select()->toArray();
-        // 进行中订单（每桌取最新未结清单）
+        // 进行中订单（每桌取最新未结清单）；应付金额批量预取，避免逐单查询（N+1）
         $orders = Db::name('catering_order')->where('store_id', $storeId)->where('is_del', 0)
             ->where('status', 'in', ['held', 'pending_payment', 'processing', 'ready'])
             ->order('id', 'desc')->select()->toArray();
+        $payPriceMap = [];
+        $orderNos = array_values(array_unique(array_map(static fn($o) => (string)$o['order_no'], $orders)));
+        foreach (array_chunk($orderNos, 500) as $chunk) {
+            if (!$chunk) {
+                continue;
+            }
+            $centers = Db::name('order_center')->where('order_no', 'in', $chunk)
+                ->field('order_no,pay_price')->select()->toArray();
+            foreach ($centers as $c) {
+                $payPriceMap[(string)$c['order_no']] = (string)$c['pay_price'];
+            }
+        }
         $orderBySession = [];
         foreach ($orders as $o) {
             $sid = (int)$o['session_id'];
@@ -55,7 +67,7 @@ class TableService
                 $orderBySession[$sid] = [
                     'order_no' => (string)$o['order_no'],
                     'status'   => (string)$o['status'],
-                    'pay_price' => $this->orderPayPrice((string)$o['order_no']),
+                    'pay_price' => $payPriceMap[(string)$o['order_no']] ?? '0.00',
                 ];
             }
         }

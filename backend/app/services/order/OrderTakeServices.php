@@ -393,6 +393,7 @@ class OrderTakeServices extends BaseService
             ->where('delivery_time', '>', 0)
             ->where('delivery_time', '<=', $deadline)
             ->field('id,order_no,uid')
+            ->limit(200)
             ->select()->toArray();
         foreach ($orderList as $order) {
             try {
