@@ -35,8 +35,10 @@ class PosController extends AuthController
         $source = (string)$this->request->get('source', '');
         $page = (int)$this->request->get('page', 1);
         $list = $service->lists($storeId, $status, $page);
-        if ($source !== '' && isset($list['data']) && is_array($list['data'])) {
-            $list['data'] = array_values(array_filter($list['data'], fn($row) => (string)($row['source'] ?? '') === $source));
+        if ($source !== '' && isset($list['list']) && is_array($list['list'])) {
+            $list['list'] = array_values(array_filter($list['list'], fn($row) => (string)($row['source'] ?? '') === $source));
+            $list['data'] = $list['list'];
+            $list['count'] = count($list['list']);
         }
         return app('json')->success($list);
     }
@@ -45,7 +47,7 @@ class PosController extends AuthController
     {
         $params = $this->request->postMore([
             ['store_id', 0], ['order_type', 'dine_in'], ['session_id', 0], ['uid', 0],
-            ['items', []], ['held', 0], ['table_no', ''], ['people_num', 0], ['terminal_id', 0],
+            ['items', []], ['held', 0], ['table_no', ''], ['people_num', 0], ['terminal_id', 0], ['allow_empty', 0],
         ]);
         $params['source'] = 'pos';
         $params['operator_id'] = (int)$this->request->adminId;

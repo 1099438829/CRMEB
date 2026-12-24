@@ -16,22 +16,19 @@
           </div>
           <el-table :data="printers" v-loading="loading" row-key="id">
             <el-table-column label="名称" prop="name" min-width="120" />
-            <el-table-column label="类型" width="120">
-              <template #default="{ row }">{{ row.type === 'cloud' ? '云打印' : (row.type === 'agent' ? '打印代理' : '驱动打印') }}</template>
+            <el-table-column label="驱动" width="130">
+              <template #default="{ row }">{{ driverText(row.driver) }}</template>
             </el-table-column>
             <el-table-column label="连接地址/设备号" min-width="160">
               <template #default="{ row }">{{ row.device_addr || row.sn || '-' }}</template>
-            </el-table-column>
-            <el-table-column label="档口" width="110">
-              <template #default="{ row }">{{ row.station_code || '全部' }}</template>
             </el-table-column>
             <el-table-column label="联数" width="80">
               <template #default="{ row }">{{ row.copies || 1 }}</template>
             </el-table-column>
             <el-table-column label="状态" width="90">
               <template #default="{ row }">
-                <el-tag :type="Number(row.status) === 1 ? 'success' : 'info'" size="small">
-                  {{ Number(row.status) === 1 ? '启用' : '停用' }}
+                <el-tag :type="row.status === 'enabled' || Number(row.status) === 1 ? 'success' : 'info'" size="small">
+                  {{ row.status === 'enabled' || Number(row.status) === 1 ? '启用' : '停用' }}
                 </el-tag>
               </template>
             </el-table-column>
@@ -58,8 +55,8 @@
             </el-table-column>
             <el-table-column label="状态" width="90">
               <template #default="{ row }">
-                <el-tag :type="Number(row.status) === 1 ? 'success' : 'info'" size="small">
-                  {{ Number(row.status) === 1 ? '启用' : '停用' }}
+                <el-tag :type="row.status === 'online' || row.status === 'enabled' || Number(row.status) === 1 ? 'success' : 'info'" size="small">
+                  {{ row.status === 'online' || row.status === 'enabled' || Number(row.status) === 1 ? '启用' : '停用' }}
                 </el-tag>
               </template>
             </el-table-column>
@@ -98,14 +95,14 @@
       <el-form :model="printerForm" label-width="110px">
         <el-form-item label="名称："><el-input v-model="printerForm.name" /></el-form-item>
         <el-form-item label="类型：">
-          <el-select v-model="printerForm.type" style="width: 200px">
-            <el-option label="云打印" value="cloud" />
-            <el-option label="打印代理" value="agent" />
-            <el-option label="驱动打印" value="driver" />
+          <el-select v-model="printerForm.driver" style="width: 200px">
+            <el-option label="易联云" value="yilianyun" />
+            <el-option label="飞鹅云" value="feieyun" />
+            <el-option label="局域网小票(ESC/POS)" value="escpos_lan" />
+            <el-option label="USB小票(ESC/POS)" value="escpos_usb" />
           </el-select>
         </el-form-item>
         <el-form-item label="设备号/地址："><el-input v-model="printerForm.device_addr" /></el-form-item>
-        <el-form-item label="档口："><el-input v-model="printerForm.station_code" placeholder="留空打印全部档口" /></el-form-item>
         <el-form-item label="联数："><el-input-number v-model="printerForm.copies" :min="1" :max="5" /></el-form-item>
         <el-form-item label="启用："><el-switch v-model="printerForm.status" :active-value="1" :inactive-value="0" /></el-form-item>
       </el-form>
@@ -147,7 +144,7 @@ const speakers = ref([]);
 const announces = ref([]);
 
 const printerVisible = ref(false);
-const printerForm = reactive({ id: 0, name: '', type: 'cloud', device_addr: '', station_code: '', copies: 1, status: 1 });
+const printerForm = reactive({ id: 0, name: '', driver: 'yilianyun', device_addr: '', copies: 1, status: 1 });
 const speakerVisible = ref(false);
 const speakerForm = reactive({ id: 0, name: '', device_sn: '', status: 1 });
 
@@ -155,6 +152,10 @@ function formatTime(ts) {
   if (!ts) return '-';
   const d = new Date(Number(ts) * 1000);
   return d.toLocaleString('zh-CN', { hour12: false });
+}
+
+function driverText(d) {
+  return { yilianyun: '易联云', feieyun: '飞鹅云', escpos_lan: '局域网小票', escpos_usb: 'USB小票' }[d] || d || '-';
 }
 
 function announceTypeText(t) {
@@ -182,9 +183,8 @@ function loadAll() {
 function openPrinterEdit(row) {
   printerForm.id = row ? row.id : 0;
   printerForm.name = row ? row.name : '';
-  printerForm.type = row ? row.type || 'cloud' : 'cloud';
+  printerForm.driver = row ? row.driver || 'yilianyun' : 'yilianyun';
   printerForm.device_addr = row ? row.device_addr || row.sn || '' : '';
-  printerForm.station_code = row ? row.station_code || '' : '';
   printerForm.copies = row ? Number(row.copies || 1) : 1;
   printerForm.status = row ? Number(row.status) : 1;
   printerVisible.value = true;

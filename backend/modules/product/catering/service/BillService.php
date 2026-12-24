@@ -25,11 +25,17 @@ class BillService
             if ($productId <= 0 || $num <= 0) {
                 throw new \think\Exception('菜品参数不合法');
             }
-            $sku = Db::name('pt_normal_sku')->where('product_id', $productId)
-                ->where('unique_code', $skuUnique)->find();
+            if ($skuUnique === '') {
+                // 未指定规格时回退到该商品首个 SKU（单规格菜品前端无须传码）
+                $sku = Db::name('pt_normal_sku')->where('product_id', $productId)->order('id', 'asc')->find();
+            } else {
+                $sku = Db::name('pt_normal_sku')->where('product_id', $productId)
+                    ->where('unique_code', $skuUnique)->find();
+            }
             if (!$sku) {
                 throw new \think\Exception('菜品规格不存在');
             }
+            $skuUnique = (string)$sku['unique_code'];
             $product = Db::name('product_center')->where('id', $productId)->where('is_del', 0)->find();
             if (!$product) {
                 throw new \think\Exception('菜品不存在');

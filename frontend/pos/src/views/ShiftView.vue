@@ -92,7 +92,7 @@ function doOpen() {
 function doClose() {
   ElMessageBox.confirm('确认交班？交班后本班次不再收款。', '交班结算', { type: 'warning' }).then(() => {
     closing.value = true;
-    api.closeShift({ counted_cash: closeForm.counted_cash || '0.00', remark: closeForm.remark })
+    api.closeShift({ shift_id: shift.value.id, counted_cash: closeForm.counted_cash || '0.00', remark: closeForm.remark })
       .then((res) => {
         const d = res.data || {};
         proxy.$message.success('已交班，现金差异 ¥' + (d.diff_amount || '0.00'));

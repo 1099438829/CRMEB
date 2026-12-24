@@ -150,7 +150,7 @@ export default {
     },
     addToCart(dish) {
       const key = dish.product_id;
-      const item = this.cart[key] || { product_id: key, price: dish.price, name: dish.store_name || dish.product_name, num: 0 };
+      const item = this.cart[key] || { product_id: key, sku_unique: dish.sku_unique || dish.unique_code || '', price: dish.price, name: dish.store_name || dish.product_name, num: 0 };
       item.num += 1;
       this.cart = { ...this.cart, [key]: item };
     },

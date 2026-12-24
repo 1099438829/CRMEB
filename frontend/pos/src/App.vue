@@ -98,8 +98,8 @@ function loadMenu() {
 function loadBadge() {
   api.orders({ status: 'held', source: '' }).then((res) => {
     const d = res.data || {};
-    const list = d.data || [];
-    pendingDelivery.value = list.filter((o) => o.source === 'platform').length;
+    const list = d.list || d.data || [];
+    pendingDelivery.value = list.filter((o) => o.source === 'platform' || o.order_type === 'delivery').length;
   }).catch(() => {});
 }
 

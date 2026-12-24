@@ -38,6 +38,13 @@
         </el-form-item>
       </el-form>
       <el-form inline v-if="payForm.channel === 'voucher'">
+        <el-form-item label="券平台：">
+          <el-select v-model="payForm.voucher_platform" style="width: 140px" placeholder="必选">
+            <el-option label="抖音团购" value="douyin" />
+            <el-option label="淘宝团购" value="taobao" />
+            <el-option label="大众点评" value="dianping" />
+          </el-select>
+        </el-form-item>
         <el-form-item label="券码：">
           <el-input v-model="payForm.voucher_code" style="width: 200px" placeholder="团购券码" />
           <el-button class="ml8" @click="queryVoucher">查券</el-button>
@@ -105,7 +112,7 @@ const paying = ref(false);
 const refunding = ref(false);
 const settled = ref(false);
 const info = reactive({ order_no: '', total_price: '0.00', coupon_price: '0.00', payable: '0.00', paid: '0.00', remaining: '0.00' });
-const payForm = reactive({ channel: 'cash', amount: '', tendered: '', auth_code: '', voucher_code: '' });
+const payForm = reactive({ channel: 'cash', amount: '', tendered: '', auth_code: '', voucher_code: '', voucher_platform: 'douyin' });
 const payments = ref([]);
 const refundVisible = ref(false);
 const refundForm = reactive({ amount: '', reason: '' });
@@ -182,8 +189,11 @@ function cancelCheckout() {
 }
 
 function queryVoucher() {
-  if (!payForm.voucher_code) return;
-  api.queryVoucher({ platform: '', code: payForm.voucher_code }).then((res) => {
+  if (!payForm.voucher_code || !payForm.voucher_platform) {
+    proxy.$message.warning('请选择券平台并输入券码');
+    return;
+  }
+  api.queryVoucher({ platform: payForm.voucher_platform, code: payForm.voucher_code }).then((res) => {
     const d = res.data || {};
     if (d.valid === false) proxy.$message.warning('券码无效');
     else proxy.$message.success(`券有效：${d.title || ''} 面额 ¥${d.face_value || '0.00'}`);
@@ -191,8 +201,11 @@ function queryVoucher() {
 }
 
 function redeemVoucher() {
-  if (!payForm.voucher_code) return;
-  api.redeemVoucher({ platform: '', code: payForm.voucher_code, order_no: props.orderNo }).then(() => {
+  if (!payForm.voucher_code || !payForm.voucher_platform) {
+    proxy.$message.warning('请选择券平台并输入券码');
+    return;
+  }
+  api.redeemVoucher({ platform: payForm.voucher_platform, code: payForm.voucher_code, order_no: props.orderNo }).then(() => {
     proxy.$message.success('核销成功');
     enterCheckout();
   });

@@ -88,6 +88,7 @@ CREATE TABLE IF NOT EXISTS `eb_catering_order` (
   `order_no` varchar(32) NOT NULL DEFAULT '' COMMENT '订单号，同 eb_order_center.order_no',
   `store_id` int NOT NULL DEFAULT '0' COMMENT '门店ID',
   `session_id` bigint unsigned NOT NULL DEFAULT '0' COMMENT '就餐会话ID，自提为0',
+  `table_no` varchar(32) NOT NULL DEFAULT '' COMMENT '桌台号快照（堂食）',
   `order_type` varchar(32) NOT NULL DEFAULT '' COMMENT '订单类型: dine_in/takeaway',
   `status` varchar(32) NOT NULL DEFAULT '' COMMENT '履约状态: open/settling/paid/pending_payment/pending_accept/preparing/ready/finished/rejected/canceled',
   `source` varchar(32) NOT NULL DEFAULT '' COMMENT '下单来源: mini/pos/staff',

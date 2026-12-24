@@ -54,7 +54,7 @@ function load() {
   api.orders({ status: status.value })
     .then((res) => {
       const d = res.data || {};
-      orders.value = (d.data || []).filter((o) => o.source === 'platform' || o.order_type === 'takeaway');
+      orders.value = (d.list || d.data || []).filter((o) => o.source === 'platform' || o.order_type === 'takeaway' || o.order_type === 'delivery');
     })
     .finally(() => {
       loading.value = false;

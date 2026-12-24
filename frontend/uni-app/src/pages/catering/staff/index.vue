@@ -3,11 +3,11 @@
     <!-- 今日营收卡片 -->
     <view class="stat-cards">
       <view class="stat-card">
-        <view class="num">¥{{ today.pay_amount || '0.00' }}</view>
+        <view class="num">¥{{ today.total_amount || '0.00' }}</view>
         <view class="label">今日营收</view>
       </view>
       <view class="stat-card" @click="goOrders('held')">
-        <view class="num warn">{{ today.pending_accept || 0 }}</view>
+        <view class="num warn">{{ today.pending_delivery || 0 }}</view>
         <view class="label">待接单</view>
       </view>
       <view class="stat-card">
