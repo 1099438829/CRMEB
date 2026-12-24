@@ -73,3 +73,8 @@ export function cateringStaffTodayApi() {
 export function cateringStaffSoldoutApi(data) {
   return request.post('catering/staff/soldout', data);
 }
+
+/** 点餐首页 DIY 装修数据（模板与渲染独立于商城首页） */
+export function cateringDiyHomeApi() {
+  return request.get('catering/diy_home');
+}

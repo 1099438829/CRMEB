@@ -91,6 +91,9 @@ class Installer extends BaseModuleInstaller
             ['menu_name' => '外卖与团购平台', 'menu_key' => 'catering_platform', 'parent_key' => 'catering',
              'api_url' => 'catering/platform_shops', 'methods' => 'GET', 'menu_path' => '/admin/catering/platform', 'path' => '/admin/catering/platform',
              'unique_auth' => 'admin-catering-platform-index', 'sort' => 5, 'is_show' => 1, 'auth_type' => 1],
+            ['menu_name' => '点餐首页装修', 'menu_key' => 'catering_diy', 'parent_key' => 'catering',
+             'api_url' => 'catering/diy_home', 'methods' => 'GET', 'menu_path' => '/admin/catering/diy', 'path' => '/admin/catering/diy',
+             'unique_auth' => 'admin-catering-diy-index', 'sort' => 3, 'is_show' => 1, 'auth_type' => 1],
             ['menu_name' => '餐饮报表', 'menu_key' => 'catering_report', 'parent_key' => 'catering',
              'api_url' => 'catering/dashboard', 'methods' => 'GET', 'menu_path' => '/admin/catering/report', 'path' => '/admin/catering/report',
              'unique_auth' => 'admin-catering-report-index', 'sort' => 6, 'is_show' => 1, 'auth_type' => 1],
@@ -129,6 +132,8 @@ class Installer extends BaseModuleInstaller
             $count++;
         }
         $count += $this->seedLangPack();
+        // 点餐首页默认装修模板入 eb_diy（联动商城 DIY 基础设施，模板独立）
+        $count += (new \modules\product\catering\service\DiyHomeService())->seedDefault();
         return $count;
     }
 

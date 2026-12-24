@@ -75,6 +75,19 @@ export default [
     ],
   },
   {
+    path: routePre + '/catering/diy',
+    meta: { auth: ['admin-catering-diy-index'], title: '点餐首页装修', keepAlive: true },
+    component: Layout,
+    children: [
+      {
+        path: '',
+        name: 'catering_diy_index',
+        component: () => import('@/pages/plugin/catering/diy/index'),
+        meta: { auth: ['admin-catering-diy-index'], title: '点餐首页装修', keepAlive: true },
+      },
+    ],
+  },
+  {
     path: routePre + '/catering/report',
     meta: { auth: ['admin-catering-report-index'], title: '餐饮报表', keepAlive: true },
     component: Layout,
